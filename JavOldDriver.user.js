@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV老司机
 // @namespace    https://sleazyfork.org/zh-CN/users/25794
-// @version      3.9.6
+// @version      3.9.7
 // @supportURL   https://sleazyfork.org/zh-CN/scripts/25781/feedback
 // @source       https://github.com/hobbyfang/javOldDriver
 // @description  JAV老司机神器,支持各Jav老司机站点。拥有高效浏览Jav的页面排版，JAV高清预览大图，JAV列表无限滚动自动加载，合成“挊”的自动获取JAV磁链接，一键自动115离线下载。。。。没时间解释了，快上车！
@@ -78,6 +78,7 @@
 // 已知问题：javlib加了Cloudflare防御，目前更新版本利用新网址列表功能已经复活8成以上，代价是2秒左右刷新一个列表的番号。目前只能这样了。
 //          如有更优方案，可留言反馈。另外blogjav站已经能访问了，但新番号基本无预览图了，就做一个备用预览大图源吧。
 
+// v3.9.7  javdb默认域名改为javdb.com；blogjav 1080p封面追加到样张行，支持缩放拖动。
 // v3.9.6  额外大图优先1080p封面；样张放大改为浮层显示，缩略图保留并支持拖动。
 // v3.9.5  额外预览大图改用第10张样张；修复javlib样张点击仍跳转（捕获阶段拦截外链）。
 // v3.9.4  javlib样张改为点击原地缩放，不再跳转DMM图片地址。
@@ -144,7 +145,7 @@
     const EMPTY_IMAGE_DATA = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAB4CAMAAABsOSjPAAAAn1BMVEUAAAD/lgD/x3f/zoj/nRH/3Kr/+e7/sD//68z/1Zj/qzP/skT/uVX/9eX/pCL/oh3/wGb/8d3/4LL/5Lv/2aL/tUv/kAD/0o//9uj/v2L/mQn//vv//Pf/rjf/+vL/1pn/2pT/mAX/kwD/+/X/9OH/4rb/qzD/qSX/mAH/6sn/6cL/26f/y4D/nxr/vV7/uU//wnH/7tb/1YX/wEL/nypWdfcGAAAAAXRSTlMAQObYZgAABOdJREFUeNrs2F1TgkAYhmGeRMRWLbDlS5BAUPysqf7/b6sYt600dQ8a3nW4T3Teo2uWHRYw2tquMOiU5mhDl64ADR36jdZhsVv0X7XoFn2iFt2iT9Si/wG93AxY73Q8fLAooW2GizI7MRm0j4tLCiJoBTPyN4sE2s6h0o4EmkMprySAXmaK6CcC6A0UG1nNowdQLFo2j2aQmTxMKpyrbB7dk5rd54VfLXAmlxI6NOqKrUZocygOG43QXEycSB90KCZTUx90Mvk6bvRBV+P95F6jPY1RUQ9SrW55uPOdqR3id3kUEUYDkZkdmu8da731KrLoI3mPxkfDV486Ovthrps800aPUrs7l2ZR6uV00XPrc2GZMMtWC7Lo26Aez7gwyyxGFJ0MxWHOhVlmlW7pugE1dL03hPpl/y/wA2KfxX6gk++62cSoixkShxba9fuywjgsfgKwHZNCHyuYfVtvjjqfOHqdSWHMsG8XU0Z3I6Av98ZXi5vOR5uNQxDtVoBQzzhk+f63Sw+9juQenjKiz9Pj/oNsnQ4qYeNpZ0H1JYBBsWzVPPoZim2L5tElFOsRuOXFc6iVEkAbXSiVTCigjRAKmTaNE/G9nfNtbRsGwnjudBKW5Gk2ZtCtsJcb7N2+/5ebHv1JXROEkkFxih6IkSr57ufrnaQ2Ia93UP/4c5pt3Ar16dvfE509XpT/Hb62FX593852YHp9+dLWz3MfTfc686cQbmpAD+iGBvSAbmhAD+iGBvSAbmhAD+iGBvSAbuhjoDdKErYPmDSBttISWRvzhJI899m1tDShFRW5B6AnomBqSzXn3fWWANPchDbMMxF74segq3khf/h3X3g3b+Ek02V3aUFX+2QuD2l9e6vFH35VimjaQaPTr7mVHtW+XB6TAXRO5uVgRP8fNPdCM81WyCsp0dOeiBaDGY4o28GgqB00C7l8s5RhHx8iUFK4BW0dkdMpoyY493E4TJ5ydFUgCoFUL/RMQkViriXKGKgIS26pN2ht4a1Az7WkpZg5FuIGs8XBlrocp2uC59LNsv3QlO/2uH9DgwEINws7kmSdWWqZAE7jQRSMlGGPJULzgnv0EVqn1W9B6WP2CqcuuaJkZioOSN8BHVZHHoZtZIELXEL8cQ7JQrIiVXgPfXGYBCOeJKWGOmYEoANHpUBbuPKANrUFCy6aVWkJNdIPzYBzIArx4hBPQJucDj72HYVdduThtMXQpsjF4SVX0RFaJ9LqJLl0FTqatQgDPNdlowNaXyPtk5EKyPl2kzyuggdBytj96pGjKiTLFdqRugFt3kFzju+a/Sm0MnTOvP5IAzVlAeotxF6YLlYigaDAHfh8gpw8rhU6Q0U5pIdGKekMvd2ABqCCWcYMC9S5ACAxVS38diEaR1kqBwoGcImvrAAbUC7J2ny/eVtAgw1yZUjfgjZCZXE3lOUL9BxdrVIdNKEnKuIYX1egLZy4sphMBq0ggAB13bprOCu1zwsWCqORHmiXM8hSn9HCZ/aspdC000Nx1npZGVXFKl0AwmwvVuU5a4lcXgOqlLqy8ARUZnUcgnjXMdcjiI4ty7q4W9kWHjXx2oDul+rdiU/yR4C28SV9B5SzQJtr0nfoLNDlIOFNz9zTQKfi031TzwN9hwb0gG5oQA/oDxR9iq80ehI9PfQT6amhh4Y+k/4BYXA+w/0JM4sAAAAASUVORK5CYII=';
     const JAVDB_ITEM_SELECTOR = '.movie-list.v.cols-4.vcols-8 .item, .movie-list.v.cols-4.vcols-5 .item, .movie-list.h.cols-4.vcols-8 .item, .movie-list.h.cols-4.vcols-5 .item';
     const BTSOW_DOMAIN = 'btsow.motorcycles';
-    const JAVDB_DOMAIN = 'javdb368.com';
+    const JAVDB_DOMAIN = 'javdb.com';
     const TORRENTKITTY_DOMAIN = 'www.torrentkitty.one';
     const MMTV_DOMAIN = '7mmtv.sx';
     const JAVLIB_DOMAIN = 'r86m.com';
@@ -1846,22 +1847,30 @@
                     let $div_zuobiao = $('#zuobiao');
 
                     console.log("番号输出:" + AVID);
-                    //加入预览JAV全片截图
-                    Common.addAvImg(Common.getAvCode(AVID), ($img) => {
-                        // http://www.javlibrary.com/cn/?v=javlilzo4e
-                        let divEle = $("div[id='video_title']")[0];  // todo 190604
-                        if (divEle) {
-                            $(divEle).after(
-                                '<div style="width: 100%;height: 100%;display: inline-block;margin: 0px 0px 0px 0px;">' +
-                                '<div id="hobby_div_left" style="float: left;min-width: 60%;"></div>' +
-                                '<div id="hobby_div_right" style="float: left;min-width: 66px;"></div>' +
-                                '</div>'
-                            );
-                            $('#hobby_div_left').append($('#video_jacket_info'));
-                            $('#hobby_div_left').append($('#video_favorite_edit'));
-                            $('#hobby_div_right').append($img);
-                        }
-                    }, true);
+                    // 页面重排（不再单独插入预览大图）
+                    let divEle = $("div[id='video_title']")[0];
+                    if (divEle) {
+                        $(divEle).after(
+                            '<div style="width: 100%;height: 100%;display: inline-block;margin: 0px 0px 0px 0px;">' +
+                            '<div id="hobby_div_left" style="float: left;min-width: 60%;"></div>' +
+                            '<div id="hobby_div_right" style="float: left;min-width: 66px;"></div>' +
+                            '</div>'
+                        );
+                        $('#hobby_div_left').append($('#video_jacket_info'));
+                        $('#hobby_div_left').append($('#video_favorite_edit'));
+                    }
+
+                    // blogjav 1080p 封面追加到 10 张样张后面，复用浮层的缩放/拖动
+                    Common.getBigPreviewImgUrlFromBlogjav(Common.getAvCode(AVID)).then(imgUrl => {
+                        if (!imgUrl) return;
+                        let $extra = $('<img alt="1080p 封面" style="cursor: zoom-in;">').attr('src', imgUrl);
+                        $extra.on('click', function (e) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            openPreview(this.src);
+                        });
+                        $('.previewthumbs').eq(0).append($extra);
+                    });
 
                     // 挊
                     thirdparty.nong.searchMagnetRun();
