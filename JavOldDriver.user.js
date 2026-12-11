@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV老司机
 // @namespace    https://sleazyfork.org/zh-CN/users/25794
-// @version      3.9.4
+// @version      3.9.5
 // @supportURL   https://sleazyfork.org/zh-CN/scripts/25781/feedback
 // @source       https://github.com/hobbyfang/javOldDriver
 // @description  JAV老司机神器,支持各Jav老司机站点。拥有高效浏览Jav的页面排版，JAV高清预览大图，JAV列表无限滚动自动加载，合成“挊”的自动获取JAV磁链接，一键自动115离线下载。。。。没时间解释了，快上车！
@@ -78,6 +78,7 @@
 // 已知问题：javlib加了Cloudflare防御，目前更新版本利用新网址列表功能已经复活8成以上，代价是2秒左右刷新一个列表的番号。目前只能这样了。
 //          如有更优方案，可留言反馈。另外blogjav站已经能访问了，但新番号基本无预览图了，就做一个备用预览大图源吧。
 
+// v3.9.5  额外预览大图改用第10张样张；修复javlib样张点击仍跳转（捕获阶段拦截外链）。
 // v3.9.4  javlib样张改为点击原地缩放，不再跳转DMM图片地址。
 // v3.9.3  预览图改为优先显示封面，并限制显示尺寸（最大480px）；磁链标题显示长度增加到80字符。
 // v3.9.2  修复blogjav/javstore预览图获取：适配javfree图床与新搜索页面，Bing旧链接404时回退站内搜索。
@@ -845,19 +846,8 @@
                 let srcOf = function (img) {
                     return $(img).attr('data-src') || $(img).attr('data-lazy-src') || $(img).attr('src') || '';
                 };
-                // 优先封面：文件名与番号一致（允许 -1080p 之类的后缀），找不到再退回第一张
-                let pattern = avid.split('-').map(function (p) {
-                    return p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-                }).join('[-_]?');
-                let coverRe = new RegExp('/' + pattern + '(?:-1080p)?\\.(?:jpe?g|png|webp)$', 'i');
-                let $picked = null;
-                img_array.each(function (i, img) {
-                    if (coverRe.test(srcOf(img))) {
-                        $picked = $(img);
-                        return false; // break
-                    }
-                });
-                if (!$picked) $picked = $(img_array[0]);
+                // 取最后一张样张（如 PRED-913-10.jpg）
+                let $picked = $(img_array[img_array.length - 1]);
                 let new_img_src = srcOf($picked[0]);
                 return new_img_src ? normalize(new_img_src) : null;
             }
@@ -964,17 +954,16 @@
                 return Common.request(javUrl, "http://pixhost.to/").then((result) => {
                     if (!result.loadstuts) return;
                     let doc = Common.parsetext(result.responseText);
-                    // 优先封面：alt 含番号的封面图；找不到再取最后一张截图
+                    // 取最后一张样张（如 pred00913jp-10.jpg），找不到再退回封面
                     let imgUrl = '';
-                    let $cover = $(doc).find(`img[alt*="${avid}"]`).first();
-                    imgUrl = $cover.attr('data-src') || $cover.attr('src') || '';
+                    let $shots = $(doc).find('img.screenshot-img');
+                    if ($shots.length > 0) {
+                        let $last = $($shots[$shots.length - 1]);
+                        imgUrl = $last.attr('data-src') || $last.attr('src') || '';
+                    }
                     if (!imgUrl) {
-                        // 新版 javstore 截图使用 img.screenshot-img
-                        let $shots = $(doc).find('img.screenshot-img');
-                        if ($shots.length > 0) {
-                            let $last = $($shots[$shots.length - 1]);
-                            imgUrl = $last.attr('data-src') || $last.attr('src') || '';
-                        }
+                        let $cover = $(doc).find(`img[alt*="${avid}"]`).first();
+                        imgUrl = $cover.attr('data-src') || $cover.attr('src') || '';
                     }
                     if (!imgUrl) {
                         console.log("javstore未匹配到预览图");
@@ -1762,6 +1751,33 @@
                         });
                         $('.previewthumbs').eq(0).append(img);
                     });
+
+                    // 站点自身可能仍给样张包了外链，捕获阶段拦截，确保点击只缩放不跳转
+                    const sampleLinkRe = /pics\.dmm\.co\.jp\/digital\/video\/|cf\.javfree\.me/i;
+                    document.addEventListener('click', function (e) {
+                        let target = e.target;
+                        let a = target && target.closest ? target.closest('a') : null;
+                        if (!a || !sampleLinkRe.test(a.href)) return;
+                        let img = target.tagName === 'IMG' ? target : a.querySelector('img');
+                        if (!img || img.id === 'javRealImg') return;
+                        e.preventDefault();
+                        e.stopPropagation();
+                        e.stopImmediatePropagation();
+                        if (img.classList.contains('jav-preview-zoomed')) {
+                            img.src = img.dataset.thumbSrc || img.src;
+                            img.classList.remove('jav-preview-zoomed');
+                        } else {
+                            document.querySelectorAll('img.jav-preview-zoomed').forEach(function (other) {
+                                if (other !== img) {
+                                    other.src = other.dataset.thumbSrc || other.src;
+                                    other.classList.remove('jav-preview-zoomed');
+                                }
+                            });
+                            img.dataset.thumbSrc = img.src;
+                            img.src = a.href;
+                            img.classList.add('jav-preview-zoomed');
+                        }
+                    }, true);
 
                     //加入坐标div，辅助插入元素
                     $('#video_genres').before(`<div id="zuobiao" class="item"></div>`);
