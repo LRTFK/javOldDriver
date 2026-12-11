@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV老司机
 // @namespace    https://sleazyfork.org/zh-CN/users/25794
-// @version      3.9.1
+// @version      3.9.2
 // @supportURL   https://sleazyfork.org/zh-CN/scripts/25781/feedback
 // @source       https://github.com/hobbyfang/javOldDriver
 // @description  JAV老司机神器,支持各Jav老司机站点。拥有高效浏览Jav的页面排版，JAV高清预览大图，JAV列表无限滚动自动加载，合成“挊”的自动获取JAV磁链接，一键自动115离线下载。。。。没时间解释了，快上车！
@@ -78,6 +78,7 @@
 // 已知问题：javlib加了Cloudflare防御，目前更新版本利用新网址列表功能已经复活8成以上，代价是2秒左右刷新一个列表的番号。目前只能这样了。
 //          如有更优方案，可留言反馈。另外blogjav站已经能访问了，但新番号基本无预览图了，就做一个备用预览大图源吧。
 
+// v3.9.2  修复blogjav/javstore预览图获取：适配javfree图床与新搜索页面，Bing旧链接404时回退站内搜索。
 // v3.9.1  兼容javlib新网址格式（javxxxx.html），修复磁链表不显示及已阅记录保存报错。
 // v3.9.0  磁链渠道默认NYAA优先，磁链按版本偏好排序（MP4/720p > +++[FHD] > H265 1080p > HD 720p > FHDC），磁链标题显示长度增加到60字符。
 // v3.8.9  优化预览图加载顺序，优化预览图加载问题。
@@ -827,6 +828,48 @@
             if ((/(OneJAV)/g).test(document.title)) {
                 return Promise.resolve(null);
             }
+            // 解析 blogjav 文章内的预览图（兼容 pixhost / imagetwist / javfree 等图床）
+            function parseImgUrl(doc) {
+                let img_array = $(doc).find('.entry-content img').filter((i, img) => {
+                    let src = $(img).attr('data-src') || $(img).attr('data-lazy-src') || $(img).attr('src') || '';
+                    return /imagetwist|pixhost|javfree/i.test(src);
+                });
+                if (img_array.length === 0) return null;
+                let $last = $(img_array[img_array.length - 1]);
+                let new_img_src = $last.attr('data-src') || $last.attr('data-lazy-src') || $last.attr('src');
+                if (!new_img_src) return null;
+                let targetImgUrl = new_img_src.replace('thumbs', 'images').replace('//t', '//img').replace(/[\?*\"*]/, '').replace('/th/', '/i/');
+                if (/imagetwist/gi.test(targetImgUrl)) targetImgUrl = targetImgUrl.replace('.jpg', '.jpeg');
+                return targetImgUrl || null;
+            }
+            function fetchArticle(url) {
+                return Common.request(url, "https://pixhost.to/", 15000).then((result) => {
+                    if (!result.loadstuts) return null;
+                    // Bing 可能返回无关站点，只解析 blogjav 页面
+                    if (result.finalUrl && result.finalUrl.search(/blogjav\.net/i) < 0) return null;
+                    let doc = Common.parsetext(result.responseText);
+                    let imgUrl = parseImgUrl(doc);
+                    if (imgUrl) console.log("blogjav获取的图片地址:" + imgUrl);
+                    return imgUrl;
+                });
+            }
+            function searchBlogJavSite() {
+                return Common.request(`https://blogjav.net/?s=${Common.getBlogJavSearchVal(avid)}`, "", 15000).then((result) => {
+                    if (!result.loadstuts) return null;
+                    let doc = Common.parsetext(result.responseText);
+                    let a_array = $(doc).find(".entry-title a");
+                    let reg = RegExp(avid.replace(/-/g, ".*"), "gi");
+                    for (let i = 0; i < a_array.length && i < 5; i++) {
+                        if (a_array[i].innerHTML.search(reg) >= 0) {
+                            let href = a_array[i].href;
+                            if (href && href.indexOf('http') !== 0) href = 'https://blogjav.net' + href;
+                            return fetchArticle(href);
+                        }
+                    }
+                    console.log("blogjav站内搜索未找到番号");
+                    return null;
+                });
+            }
             //请求搜索blogjav.net的番号
             return Common.searchBing(Common.getBlogJavSearchVal(avid),"blogjav.net","&mkt=zh-TW")
             // .then(a => {
@@ -861,33 +904,12 @@
             //     }
             //})
             .then(url => {
-                let targetImgUrl = "";
-                if (url.length > 0) {
-                    //请求调用内页详情的访问地址
-                    return Common.request(url, "https://pixhost.to/", 15000).then((result) => {
-                        if (!result.loadstuts) return null;
-                        let doc = Common.parsetext(result.responseText);
-                        let img_array = $(doc).find('.entry-content a img[data-lazy-src*="imagetwist."],.entry-content a img[data-lazy-src*="pixhost."],.entry-content a img[data-src*="pixhost."]');
-
-                        //如果找到内容大图
-                        if (img_array.length > 0) {
-                            //debugger;
-                            var new_img_src = $(img_array[img_array.length - 1]).data('src')//.data('lazySrc');
-                            targetImgUrl = new_img_src.replace('thumbs', 'images').replace('//t', '//img').replace(/[\?*\"*]/, '').replace('/th/', '/i/');
-                            if (/imagetwist/gi.test(targetImgUrl)) targetImgUrl = targetImgUrl.replace('.jpg', '.jpeg');
-                            console.log("blogjav获取的图片地址:" + targetImgUrl);
-                            if (targetImgUrl.length === 0) {
-                                return null;
-                            } else {
-                                return targetImgUrl;
-                            }
-                        } else {
-                            return null;
-                        }
-                    });
-                } else {
-                    return Promise.resolve(null);
-                }
+                if (!url || url.length === 0) return null;
+                return fetchArticle(url);
+            }).then(imgUrl => {
+                if (imgUrl) return imgUrl;
+                // Bing 可能索引到已改名的 404 地址，回退到 blogjav 站内搜索
+                return searchBlogJavSite();
             });
         }
         /**
@@ -895,44 +917,66 @@
          * @param {string} avid av唯一码
          */
         static getBigPreviewImgUrlFromJavStore(avid) {
-            //异步请求搜索JavStore的番号
+            //异步请求搜索JavStore的番号（站点已改版，使用 /search/?q=）
             GM_setValue(`temp_img_url_${avid}`, "");
-            return Common.searchBing(avid,"javstore.net","&mkt=ja-JP").then(javUrl => {
-                if (javUrl.length > 0) {
-                    //异步请求调用内页详情的访问地址
-                    return Common.request(javUrl, "http://pixhost.to/").then((result) => {
-                        if (!result.loadstuts) return;
-                        let doc = Common.parsetext(result.responseText);
-                        let img_array = $(doc).find('.news a font[size*="+1"],.news a img[alt*=".th"]');
-                        if (img_array.length > 0) {
-                            let imgUrl = img_array[img_array.length - 1].parentElement.href;
-                            if(img_array[0].tagName === 'IMG'){
-                                imgUrl = img_array[img_array.length - 1].src;
-                                imgUrl = imgUrl ? imgUrl : img_array[0].dataset.src;
-                                imgUrl = imgUrl.replace('pixhost.org', 'pixhost.to').replace('.th', '')
-                                    .replace('thumbs', 'images').replace('//t', '//img').replace(/[\?*\"*]/, '');                            
-                            }
-
-                            return Common.requestGM_XHR({
-                                method: 'HEAD',
-                                url: imgUrl,
-                                headers: { 'referrer': imgUrl.replace(/^(https?:\/\/[^\/#&]+).*$/, '$1') },
-                                timeout: 5000
-                            }).then(result => {
-                                if (result.status == 200 && (imgUrl.replace(/^https?:\/\//, '') == result.finalUrl.replace(/^https?:\/\//, '') || result.finalUrl.search(/removed.png/i) < 0)) {
-                                    console.log("javstore获取的图片地址:" + imgUrl);
-                                    GM_setValue(`temp_img_url_${avid}`, imgUrl);
-                                    return Promise.resolve(imgUrl);
-                                } else {
-                                    console.log("javstore获取的图片地址已经被移除或加载失败");
-                                    return Promise.resolve();
-                                }
-                            });
+            return Common.request(`https://javstore.net/search/?q=${encodeURIComponent(avid)}`, "", 15000).then((result) => {
+                if (!result.loadstuts) return;
+                let doc = Common.parsetext(result.responseText);
+                let a_array = $(doc).find('a[href*="-pn.html"]');
+                let reg = RegExp(avid.replace(/-/g, ".*"), "gi");
+                let $a = null;
+                for (let i = 0; i < a_array.length; i++) {
+                    let text = a_array[i].textContent || '';
+                    if (text.search(reg) < 0) continue;
+                    if (!$a) $a = a_array[i];
+                    // 优先全高清/无码版本
+                    if (/Uncensored|FHD|4K/i.test(text)) {
+                        $a = a_array[i];
+                        break;
+                    }
+                }
+                if (!$a) {
+                    console.log("javstore未找到番号");
+                    return;
+                }
+                let javUrl = $a.getAttribute('href');
+                if (javUrl.indexOf('http') !== 0) javUrl = 'https://javstore.net' + javUrl;
+                //异步请求调用内页详情的访问地址
+                return Common.request(javUrl, "http://pixhost.to/").then((result) => {
+                    if (!result.loadstuts) return;
+                    let doc = Common.parsetext(result.responseText);
+                    // 新版 javstore 使用 img.screenshot-img，取最后一张大图
+                    let $shots = $(doc).find('img.screenshot-img');
+                    let imgUrl = '';
+                    if ($shots.length > 0) {
+                        let $last = $($shots[$shots.length - 1]);
+                        imgUrl = $last.attr('data-src') || $last.attr('src') || '';
+                    }
+                    if (!imgUrl) {
+                        // 备用：取 alt 含番号的封面图
+                        let $cover = $(doc).find(`img[alt*="${avid}"]`).first();
+                        imgUrl = $cover.attr('data-src') || $cover.attr('src') || '';
+                    }
+                    if (!imgUrl) {
+                        console.log("javstore未匹配到预览图");
+                        return;
+                    }
+                    return Common.requestGM_XHR({
+                        method: 'HEAD',
+                        url: imgUrl,
+                        headers: { 'referrer': imgUrl.replace(/^(https?:\/\/[^\/#&]+).*$/, '$1') },
+                        timeout: 5000
+                    }).then(result => {
+                        if (result.status == 200 && (imgUrl.replace(/^https?:\/\//, '') == result.finalUrl.replace(/^https?:\/\//, '') || result.finalUrl.search(/removed.png/i) < 0)) {
+                            console.log("javstore获取的图片地址:" + imgUrl);
+                            GM_setValue(`temp_img_url_${avid}`, imgUrl);
+                            return Promise.resolve(imgUrl);
+                        } else {
+                            console.log("javstore获取的图片地址已经被移除或加载失败");
+                            return Promise.resolve();
                         }
                     });
-                } else {
-                    return Promise.resolve();
-                }
+                });
             });
         }
         /**
