@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV老司机
 // @namespace    https://sleazyfork.org/zh-CN/users/25794
-// @version      3.9.2
+// @version      3.9.3
 // @supportURL   https://sleazyfork.org/zh-CN/scripts/25781/feedback
 // @source       https://github.com/hobbyfang/javOldDriver
 // @description  JAV老司机神器,支持各Jav老司机站点。拥有高效浏览Jav的页面排版，JAV高清预览大图，JAV列表无限滚动自动加载，合成“挊”的自动获取JAV磁链接，一键自动115离线下载。。。。没时间解释了，快上车！
@@ -78,6 +78,7 @@
 // 已知问题：javlib加了Cloudflare防御，目前更新版本利用新网址列表功能已经复活8成以上，代价是2秒左右刷新一个列表的番号。目前只能这样了。
 //          如有更优方案，可留言反馈。另外blogjav站已经能访问了，但新番号基本无预览图了，就做一个备用预览大图源吧。
 
+// v3.9.3  预览图改为优先显示封面，并限制显示尺寸（最大480px）；磁链标题显示长度增加到80字符。
 // v3.9.2  修复blogjav/javstore预览图获取：适配javfree图床与新搜索页面，Bing旧链接404时回退站内搜索。
 // v3.9.1  兼容javlib新网址格式（javxxxx.html），修复磁链表不显示及已阅记录保存报错。
 // v3.9.0  磁链渠道默认NYAA优先，磁链按版本偏好排序（MP4/720p > +++[FHD] > H265 1080p > HD 720p > FHDC），磁链标题显示长度增加到60字符。
@@ -742,8 +743,8 @@
          */
         static addAvImgCSS() {
             GM_addStyle(`
-                    .min {max-height: 535px;height:auto;cursor: pointer;} /*Common.addAvImg使用*/
-                    .max {min-width: 1520px;} /*Common.addAvImg使用*/
+                    .min {max-width: 260px;max-height: 260px;width: auto;height:auto;cursor: pointer;} /*Common.addAvImg使用*/
+                    .max {max-width: 480px;max-height: 480px;width: auto;height:auto;cursor: pointer;} /*Common.addAvImg使用*/
                 `);
         }
         /**
@@ -835,12 +836,29 @@
                     return /imagetwist|pixhost|javfree/i.test(src);
                 });
                 if (img_array.length === 0) return null;
-                let $last = $(img_array[img_array.length - 1]);
-                let new_img_src = $last.attr('data-src') || $last.attr('data-lazy-src') || $last.attr('src');
-                if (!new_img_src) return null;
-                let targetImgUrl = new_img_src.replace('thumbs', 'images').replace('//t', '//img').replace(/[\?*\"*]/, '').replace('/th/', '/i/');
-                if (/imagetwist/gi.test(targetImgUrl)) targetImgUrl = targetImgUrl.replace('.jpg', '.jpeg');
-                return targetImgUrl || null;
+                let normalize = function (src) {
+                    let targetImgUrl = src.replace('thumbs', 'images').replace('//t', '//img').replace(/[\?*\"*]/, '').replace('/th/', '/i/');
+                    if (/imagetwist/gi.test(targetImgUrl)) targetImgUrl = targetImgUrl.replace('.jpg', '.jpeg');
+                    return targetImgUrl;
+                };
+                let srcOf = function (img) {
+                    return $(img).attr('data-src') || $(img).attr('data-lazy-src') || $(img).attr('src') || '';
+                };
+                // 优先封面：文件名与番号一致（允许 -1080p 之类的后缀），找不到再退回第一张
+                let pattern = avid.split('-').map(function (p) {
+                    return p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                }).join('[-_]?');
+                let coverRe = new RegExp('/' + pattern + '(?:-1080p)?\\.(?:jpe?g|png|webp)$', 'i');
+                let $picked = null;
+                img_array.each(function (i, img) {
+                    if (coverRe.test(srcOf(img))) {
+                        $picked = $(img);
+                        return false; // break
+                    }
+                });
+                if (!$picked) $picked = $(img_array[0]);
+                let new_img_src = srcOf($picked[0]);
+                return new_img_src ? normalize(new_img_src) : null;
             }
             function fetchArticle(url) {
                 return Common.request(url, "https://pixhost.to/", 15000).then((result) => {
@@ -945,17 +963,17 @@
                 return Common.request(javUrl, "http://pixhost.to/").then((result) => {
                     if (!result.loadstuts) return;
                     let doc = Common.parsetext(result.responseText);
-                    // 新版 javstore 使用 img.screenshot-img，取最后一张大图
-                    let $shots = $(doc).find('img.screenshot-img');
+                    // 优先封面：alt 含番号的封面图；找不到再取最后一张截图
                     let imgUrl = '';
-                    if ($shots.length > 0) {
-                        let $last = $($shots[$shots.length - 1]);
-                        imgUrl = $last.attr('data-src') || $last.attr('src') || '';
-                    }
+                    let $cover = $(doc).find(`img[alt*="${avid}"]`).first();
+                    imgUrl = $cover.attr('data-src') || $cover.attr('src') || '';
                     if (!imgUrl) {
-                        // 备用：取 alt 含番号的封面图
-                        let $cover = $(doc).find(`img[alt*="${avid}"]`).first();
-                        imgUrl = $cover.attr('data-src') || $cover.attr('src') || '';
+                        // 新版 javstore 截图使用 img.screenshot-img
+                        let $shots = $(doc).find('img.screenshot-img');
+                        if ($shots.length > 0) {
+                            let $last = $($shots[$shots.length - 1]);
+                            imgUrl = $last.attr('data-src') || $last.attr('src') || '';
+                        }
                     }
                     if (!imgUrl) {
                         console.log("javstore未匹配到预览图");
@@ -3289,7 +3307,7 @@
                     },
                     create_info: (title, maglink) => {
                         var a = thirdparty.nong.magnet_table.template.info.cloneNode(true);
-                        a.firstChild.textContent = title.length <= 60 ? title : title.substr(0, 60) + '...';
+                        a.firstChild.textContent = title.length <= 80 ? title : title.substr(0, 80) + '...';
                         a.firstChild.href = maglink;
                         a.title = title;
                         return a;
