@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV老司机
 // @namespace    https://sleazyfork.org/zh-CN/users/25794
-// @version      3.9.8
+// @version      3.9.9
 // @supportURL   https://sleazyfork.org/zh-CN/scripts/25781/feedback
 // @source       https://github.com/hobbyfang/javOldDriver
 // @description  JAV老司机神器,支持各Jav老司机站点。拥有高效浏览Jav的页面排版，JAV高清预览大图，JAV列表无限滚动自动加载，合成“挊”的自动获取JAV磁链接，一键自动115离线下载。。。。没时间解释了，快上车！
@@ -78,6 +78,7 @@
 // 已知问题：javlib加了Cloudflare防御，目前更新版本利用新网址列表功能已经复活8成以上，代价是2秒左右刷新一个列表的番号。目前只能这样了。
 //          如有更优方案，可留言反馈。另外blogjav站已经能访问了，但新番号基本无预览图了，就做一个备用预览大图源吧。
 
+// v3.9.9  样张放大浮层支持滚轮和按钮缩放，拖动、点击关闭保持。
 // v3.9.8  blogjav 1080p 样张复用前10张的尺寸与样式，避免显示过大。
 // v3.9.7  javdb默认域名改为javdb.com；blogjav 1080p封面追加到样张行，支持缩放拖动。
 // v3.9.6  额外大图优先1080p封面；样张放大改为浮层显示，缩略图保留并支持拖动。
@@ -1749,19 +1750,41 @@
                             touch-action: none;
                         }
                         #jav-preview-overlay img.dragging { cursor: grabbing; }
+                        #jav-preview-tools {
+                            position: fixed; top: 16px; right: 16px; z-index: 100001;
+                            display: flex; gap: 8px;
+                        }
+                        #jav-preview-tools button {
+                            min-width: 36px; height: 36px; padding: 0 10px;
+                            border: 0; border-radius: 18px; cursor: pointer;
+                            background: rgba(255,255,255,.9); color: #222; font-size: 18px; line-height: 1;
+                        }
+                        #jav-preview-tools button:hover { background: #fff; }
                     `);
                     let $previewOverlay = $('#jav-preview-overlay');
                     if (!$previewOverlay.length) {
-                        $previewOverlay = $('<div id="jav-preview-overlay"><img alt=""></div>').appendTo(document.body);
+                        $previewOverlay = $(
+                            '<div id="jav-preview-overlay"><img alt="">' +
+                            '<div id="jav-preview-tools">' +
+                            '<button type="button" data-op="out" title="缩小">−</button>' +
+                            '<button type="button" data-op="reset" title="还原大小和位置">重置</button>' +
+                            '<button type="button" data-op="in" title="放大">+</button>' +
+                            '</div></div>'
+                        ).appendTo(document.body);
                     }
                     let previewOverlayImg = $previewOverlay.find('img')[0];
                     let previewOffsetX = 0, previewOffsetY = 0;
+                    let previewScale = 1;
                     let previewDrag = null;
+                    function applyPreviewTransform() {
+                        previewOverlayImg.style.transform = `translate(${previewOffsetX}px, ${previewOffsetY}px) scale(${previewScale})`;
+                    }
                     function resetPreviewOverlay() {
                         previewOffsetX = 0;
                         previewOffsetY = 0;
+                        previewScale = 1;
                         previewDrag = null;
-                        previewOverlayImg.style.transform = 'translate(0, 0)';
+                        applyPreviewTransform();
                         previewOverlayImg.classList.remove('dragging');
                     }
                     function openPreview(largeSrc) {
@@ -1777,6 +1800,28 @@
                     }
                     $previewOverlay.off('click.javPreview').on('click.javPreview', function (e) {
                         if (e.target === this) closePreview();
+                    });
+                    $previewOverlay.off('wheel.javPreview').on('wheel.javPreview', function (e) {
+                        if (!$previewOverlay.hasClass('open')) return;
+                        e.preventDefault();
+                        let oe = e.originalEvent || e;
+                        previewScale = oe.deltaY > 0 ? Math.max(0.2, previewScale / 1.1) : Math.min(5, previewScale * 1.1);
+                        applyPreviewTransform();
+                    });
+                    $previewOverlay.off('click.javPreviewTools').on('click.javPreviewTools', '#jav-preview-tools button', function (e) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        let op = $(this).data('op');
+                        if (op === 'in') {
+                            previewScale = Math.min(5, previewScale * 1.2);
+                        } else if (op === 'out') {
+                            previewScale = Math.max(0.2, previewScale / 1.2);
+                        } else {
+                            previewOffsetX = 0;
+                            previewOffsetY = 0;
+                            previewScale = 1;
+                        }
+                        applyPreviewTransform();
                     });
                     previewOverlayImg.onpointerdown = function (e) {
                         e.preventDefault();
@@ -1802,7 +1847,7 @@
                         if (Math.abs(dx) > 3 || Math.abs(dy) > 3) previewDrag.moved = true;
                         previewOffsetX = previewDrag.baseX + dx;
                         previewOffsetY = previewDrag.baseY + dy;
-                        previewOverlayImg.style.transform = `translate(${previewOffsetX}px, ${previewOffsetY}px)`;
+                        applyPreviewTransform();
                     }
                     function onPreviewPointerUp(e) {
                         if (!previewDrag || e.pointerId !== previewDrag.pointerId) return;
