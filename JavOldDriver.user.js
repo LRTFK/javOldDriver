@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV老司机
 // @namespace    https://sleazyfork.org/zh-CN/users/25794
-// @version      3.9.5
+// @version      3.9.6
 // @supportURL   https://sleazyfork.org/zh-CN/scripts/25781/feedback
 // @source       https://github.com/hobbyfang/javOldDriver
 // @description  JAV老司机神器,支持各Jav老司机站点。拥有高效浏览Jav的页面排版，JAV高清预览大图，JAV列表无限滚动自动加载，合成“挊”的自动获取JAV磁链接，一键自动115离线下载。。。。没时间解释了，快上车！
@@ -78,6 +78,7 @@
 // 已知问题：javlib加了Cloudflare防御，目前更新版本利用新网址列表功能已经复活8成以上，代价是2秒左右刷新一个列表的番号。目前只能这样了。
 //          如有更优方案，可留言反馈。另外blogjav站已经能访问了，但新番号基本无预览图了，就做一个备用预览大图源吧。
 
+// v3.9.6  额外大图优先1080p封面；样张放大改为浮层显示，缩略图保留并支持拖动。
 // v3.9.5  额外预览大图改用第10张样张；修复javlib样张点击仍跳转（捕获阶段拦截外链）。
 // v3.9.4  javlib样张改为点击原地缩放，不再跳转DMM图片地址。
 // v3.9.3  预览图改为优先显示封面，并限制显示尺寸（最大480px）；磁链标题显示长度增加到80字符。
@@ -846,8 +847,19 @@
                 let srcOf = function (img) {
                     return $(img).attr('data-src') || $(img).attr('data-lazy-src') || $(img).attr('src') || '';
                 };
-                // 取最后一张样张（如 PRED-913-10.jpg）
-                let $picked = $(img_array[img_array.length - 1]);
+                // 优先 1080p 封面（如 PRED-913-1080p.jpeg），找不到再取最后一张样张
+                let pattern = avid.split('-').map(function (p) {
+                    return p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                }).join('[-_]?');
+                let hdRe = new RegExp('/' + pattern + '-1080p\\.(?:jpe?g|png|webp)$', 'i');
+                let $picked = null;
+                img_array.each(function (i, img) {
+                    if (hdRe.test(srcOf(img))) {
+                        $picked = $(img);
+                        return false; // break
+                    }
+                });
+                if (!$picked) $picked = $(img_array[img_array.length - 1]);
                 let new_img_src = srcOf($picked[0]);
                 return new_img_src ? normalize(new_img_src) : null;
             }
@@ -1719,40 +1731,103 @@
                     };
                     let pickcode = '';
 
-                    // 样张改为点击原地缩放，不跳转外站
+                    // 样张放大浮层：缩略图保持原位，大图居中显示并支持拖动
                     GM_addStyle(`
                         .previewthumbs img { cursor: zoom-in; }
-                        .previewthumbs img.jav-preview-zoomed {
-                            position: fixed; top: 50%; left: 50%;
-                            transform: translate(-50%, -50%);
-                            max-width: 92vw; max-height: 92vh; width: auto; height: auto;
-                            z-index: 100000; background: #000;
-                            box-shadow: 0 0 24px rgba(0,0,0,.7);
-                            cursor: zoom-out;
+                        #jav-preview-overlay {
+                            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+                            z-index: 100000; background: rgba(0,0,0,.78);
+                            display: none; align-items: center; justify-content: center;
                         }
+                        #jav-preview-overlay.open { display: flex; }
+                        #jav-preview-overlay img {
+                            max-width: 92vw; max-height: 92vh; width: auto; height: auto;
+                            box-shadow: 0 0 24px rgba(0,0,0,.7);
+                            cursor: grab; user-select: none; -webkit-user-drag: none;
+                            touch-action: none;
+                        }
+                        #jav-preview-overlay img.dragging { cursor: grabbing; }
                     `);
+                    let $previewOverlay = $('#jav-preview-overlay');
+                    if (!$previewOverlay.length) {
+                        $previewOverlay = $('<div id="jav-preview-overlay"><img alt=""></div>').appendTo(document.body);
+                    }
+                    let previewOverlayImg = $previewOverlay.find('img')[0];
+                    let previewOffsetX = 0, previewOffsetY = 0;
+                    let previewDrag = null;
+                    function resetPreviewOverlay() {
+                        previewOffsetX = 0;
+                        previewOffsetY = 0;
+                        previewDrag = null;
+                        previewOverlayImg.style.transform = 'translate(0, 0)';
+                        previewOverlayImg.classList.remove('dragging');
+                    }
+                    function openPreview(largeSrc) {
+                        if (!largeSrc) return;
+                        resetPreviewOverlay();
+                        previewOverlayImg.src = largeSrc;
+                        $previewOverlay.addClass('open');
+                    }
+                    function closePreview() {
+                        $previewOverlay.removeClass('open');
+                        previewOverlayImg.removeAttribute('src');
+                        resetPreviewOverlay();
+                    }
+                    $previewOverlay.off('click.javPreview').on('click.javPreview', function (e) {
+                        if (e.target === this) closePreview();
+                    });
+                    previewOverlayImg.onpointerdown = function (e) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        previewDrag = {
+                            pointerId: e.pointerId,
+                            startX: e.clientX,
+                            startY: e.clientY,
+                            baseX: previewOffsetX,
+                            baseY: previewOffsetY,
+                            moved: false
+                        };
+                        try { previewOverlayImg.setPointerCapture(e.pointerId); } catch (err) { }
+                        previewOverlayImg.classList.add('dragging');
+                        previewOverlayImg.addEventListener('pointermove', onPreviewPointerMove);
+                        previewOverlayImg.addEventListener('pointerup', onPreviewPointerUp);
+                        previewOverlayImg.addEventListener('pointercancel', onPreviewPointerUp);
+                    };
+                    function onPreviewPointerMove(e) {
+                        if (!previewDrag || e.pointerId !== previewDrag.pointerId) return;
+                        let dx = e.clientX - previewDrag.startX;
+                        let dy = e.clientY - previewDrag.startY;
+                        if (Math.abs(dx) > 3 || Math.abs(dy) > 3) previewDrag.moved = true;
+                        previewOffsetX = previewDrag.baseX + dx;
+                        previewOffsetY = previewDrag.baseY + dy;
+                        previewOverlayImg.style.transform = `translate(${previewOffsetX}px, ${previewOffsetY}px)`;
+                    }
+                    function onPreviewPointerUp(e) {
+                        if (!previewDrag || e.pointerId !== previewDrag.pointerId) return;
+                        let moved = previewDrag.moved;
+                        try { previewOverlayImg.releasePointerCapture(e.pointerId); } catch (err) { }
+                        previewOverlayImg.classList.remove('dragging');
+                        previewOverlayImg.removeEventListener('pointermove', onPreviewPointerMove);
+                        previewOverlayImg.removeEventListener('pointerup', onPreviewPointerUp);
+                        previewOverlayImg.removeEventListener('pointercancel', onPreviewPointerUp);
+                        previewDrag = null;
+                        if (!moved) closePreview(); // 单击大图关闭
+                    }
+                    document.addEventListener('keydown', function (e) {
+                        if (e.key === 'Escape' && $previewOverlay.hasClass('open')) closePreview();
+                    });
                     let imgs = $('.previewthumbs>img').clone();
                     $('.previewthumbs>img').remove();
                     imgs.each((i, img) => {
                         $(img).on('click', function (e) {
                             e.preventDefault();
                             e.stopPropagation();
-                            if ($(this).hasClass('jav-preview-zoomed')) {
-                                $(this).attr('src', $(this).data('thumb-src')).removeClass('jav-preview-zoomed');
-                            } else {
-                                // 同时只保留一张放大图
-                                $('.previewthumbs img.jav-preview-zoomed').not(this).each(function () {
-                                    $(this).attr('src', $(this).data('thumb-src')).removeClass('jav-preview-zoomed');
-                                });
-                                $(this).data('thumb-src', this.src);
-                                this.src = this.src.replace("-", "jp-");
-                                $(this).addClass('jav-preview-zoomed');
-                            }
+                            openPreview(this.src.replace("-", "jp-"));
                         });
                         $('.previewthumbs').eq(0).append(img);
                     });
 
-                    // 站点自身可能仍给样张包了外链，捕获阶段拦截，确保点击只缩放不跳转
+                    // 站点自身可能仍给样张包了外链，捕获阶段拦截，确保点击只放大不跳转
                     const sampleLinkRe = /pics\.dmm\.co\.jp\/digital\/video\/|cf\.javfree\.me/i;
                     document.addEventListener('click', function (e) {
                         let target = e.target;
@@ -1763,20 +1838,7 @@
                         e.preventDefault();
                         e.stopPropagation();
                         e.stopImmediatePropagation();
-                        if (img.classList.contains('jav-preview-zoomed')) {
-                            img.src = img.dataset.thumbSrc || img.src;
-                            img.classList.remove('jav-preview-zoomed');
-                        } else {
-                            document.querySelectorAll('img.jav-preview-zoomed').forEach(function (other) {
-                                if (other !== img) {
-                                    other.src = other.dataset.thumbSrc || other.src;
-                                    other.classList.remove('jav-preview-zoomed');
-                                }
-                            });
-                            img.dataset.thumbSrc = img.src;
-                            img.src = a.href;
-                            img.classList.add('jav-preview-zoomed');
-                        }
+                        openPreview(a.href);
                     }, true);
 
                     //加入坐标div，辅助插入元素
