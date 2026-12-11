@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV老司机
 // @namespace    https://sleazyfork.org/zh-CN/users/25794
-// @version      3.9.3
+// @version      3.9.4
 // @supportURL   https://sleazyfork.org/zh-CN/scripts/25781/feedback
 // @source       https://github.com/hobbyfang/javOldDriver
 // @description  JAV老司机神器,支持各Jav老司机站点。拥有高效浏览Jav的页面排版，JAV高清预览大图，JAV列表无限滚动自动加载，合成“挊”的自动获取JAV磁链接，一键自动115离线下载。。。。没时间解释了，快上车！
@@ -78,6 +78,7 @@
 // 已知问题：javlib加了Cloudflare防御，目前更新版本利用新网址列表功能已经复活8成以上，代价是2秒左右刷新一个列表的番号。目前只能这样了。
 //          如有更优方案，可留言反馈。另外blogjav站已经能访问了，但新番号基本无预览图了，就做一个备用预览大图源吧。
 
+// v3.9.4  javlib样张改为点击原地缩放，不再跳转DMM图片地址。
 // v3.9.3  预览图改为优先显示封面，并限制显示尺寸（最大480px）；磁链标题显示长度增加到80字符。
 // v3.9.2  修复blogjav/javstore预览图获取：适配javfree图床与新搜索页面，Bing旧链接404时回退站内搜索。
 // v3.9.1  兼容javlib新网址格式（javxxxx.html），修复磁链表不显示及已阅记录保存报错。
@@ -1729,11 +1730,37 @@
                     };
                     let pickcode = '';
 
-                    //增加预览图片大图链接
+                    // 样张改为点击原地缩放，不跳转外站
+                    GM_addStyle(`
+                        .previewthumbs img { cursor: zoom-in; }
+                        .previewthumbs img.jav-preview-zoomed {
+                            position: fixed; top: 50%; left: 50%;
+                            transform: translate(-50%, -50%);
+                            max-width: 92vw; max-height: 92vh; width: auto; height: auto;
+                            z-index: 100000; background: #000;
+                            box-shadow: 0 0 24px rgba(0,0,0,.7);
+                            cursor: zoom-out;
+                        }
+                    `);
                     let imgs = $('.previewthumbs>img').clone();
                     $('.previewthumbs>img').remove();
                     imgs.each((i, img) => {
-                        $('.previewthumbs').eq(0).append(`<a target="_blank" href="${img.src.replace("-", "jp-")}">${img.outerHTML}</a>`);
+                        $(img).on('click', function (e) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            if ($(this).hasClass('jav-preview-zoomed')) {
+                                $(this).attr('src', $(this).data('thumb-src')).removeClass('jav-preview-zoomed');
+                            } else {
+                                // 同时只保留一张放大图
+                                $('.previewthumbs img.jav-preview-zoomed').not(this).each(function () {
+                                    $(this).attr('src', $(this).data('thumb-src')).removeClass('jav-preview-zoomed');
+                                });
+                                $(this).data('thumb-src', this.src);
+                                this.src = this.src.replace("-", "jp-");
+                                $(this).addClass('jav-preview-zoomed');
+                            }
+                        });
+                        $('.previewthumbs').eq(0).append(img);
                     });
 
                     //加入坐标div，辅助插入元素
