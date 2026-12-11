@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV老司机
 // @namespace    https://sleazyfork.org/zh-CN/users/25794
-// @version      3.9.0
+// @version      3.9.1
 // @supportURL   https://sleazyfork.org/zh-CN/scripts/25781/feedback
 // @source       https://github.com/hobbyfang/javOldDriver
 // @description  JAV老司机神器,支持各Jav老司机站点。拥有高效浏览Jav的页面排版，JAV高清预览大图，JAV列表无限滚动自动加载，合成“挊”的自动获取JAV磁链接，一键自动115离线下载。。。。没时间解释了，快上车！
@@ -78,6 +78,7 @@
 // 已知问题：javlib加了Cloudflare防御，目前更新版本利用新网址列表功能已经复活8成以上，代价是2秒左右刷新一个列表的番号。目前只能这样了。
 //          如有更优方案，可留言反馈。另外blogjav站已经能访问了，但新番号基本无预览图了，就做一个备用预览大图源吧。
 
+// v3.9.1  兼容javlib新网址格式（javxxxx.html），修复磁链表不显示及已阅记录保存报错。
 // v3.9.0  磁链渠道默认NYAA优先，磁链按版本偏好排序（MP4/720p > +++[FHD] > H265 1080p > HD 720p > FHDC），磁链标题显示长度增加到60字符。
 // v3.8.9  优化预览图加载顺序，优化预览图加载问题。
 // v3.8.8  修复javlib加了Cloudflare防御导致列表功能失效问题。
@@ -564,6 +565,17 @@
                 }
             }
             return letter.toString().replace(/,/g, "-") + "-" + num;
+        }
+        /**
+         * 从 javlib 详情页链接中提取 index_cd
+         * 兼容旧格式 ?v=javxxxx 与新格式 javxxxx.html
+         * @param {String} url
+         * @returns {String}
+         */
+        static getJavlibIndexCd(url) {
+            let str = String(url || '');
+            let match = str.match(/[?&]v=([^&#]+)/) || str.match(/(jav[a-z0-9]+)\.html/i);
+            return match ? match[1] : '';
         }
         /**
          * 通过图片或视频url解析出DmmId
@@ -1371,8 +1383,9 @@
         }
 
         static getMovie($doc) {
+            let $titleLink = $('#video_title a', $doc);
             return {
-                index_cd: $('#video_title a', $doc).attr('href').split("v=")[1],
+                index_cd: Common.getJavlibIndexCd($titleLink.length ? $titleLink.attr('href') : ''),
                 code: $('.header', $doc)[0].nextElementSibling.textContent,
                 release_date: $('#video_date .text', $doc).text(),
                 duration: $('#video_length .text', $doc).text(),
@@ -1404,8 +1417,9 @@
             let movie = Jav.getMovie($doc);
             let myBrowseJsonArray = JSON.parse(GM_getValue("myBrowseAllData", "[]"));
             if (myBrowseJsonArray.length > 0) {
+                let finalIndexCd = Common.getJavlibIndexCd(result.finalUrl);
                 let jsonObj = myBrowseJsonArray.filter((p) => {
-                    return p.index_cd == result.finalUrl.split("v=")[1];
+                    return p.index_cd == finalIndexCd;
                 });
                 if (jsonObj.length > 0) movie.add_time = jsonObj[0].add_time;
             }
@@ -2888,10 +2902,13 @@
                 },
                 javlibrary: {
                     type: 0,
-                    re: /.*\?v=jav.*/,
+                    // 兼容旧格式 ?v=javxxxx 与新格式 /javxxxx.html
+                    re: /.*(?:[?&]v=jav|\/jav[a-z0-9]+\.html).*/i,
                     vid: () => {
-                        let avid = $('#video_id')[0].getElementsByClassName('text')[0].getAttribute("avid");
-                        return Common.getAvCode(avid);
+                        // 兼容 #video_id .text[avid] 缺失，回退到 getAvidAndChgPage 写入的 #avid
+                        let $text = $('#video_id .text');
+                        let avid = ($text.length ? $text.attr('avid') : '') || $('#avid').attr('avid') || ($text.length ? $text.text().trim() : '');
+                        return avid ? Common.getAvCode(String(avid).trim()) : '';
                     },
                     proc: (main) => {
                         //去十八岁警告
@@ -2909,8 +2926,14 @@
                         `);
 
                         var tdE = $("td[style='vertical-align: top;']")[0];
+                        if (!tdE) {
+                            // 页面结构变化时的兜底：把磁链表挂到标题后面
+                            $('#video_title').after(main.cur_tab);
+                            return;
+                        }
                         tdE.id = "coverimg";
-                        $("td[style='vertical-align: top;']")[1].id = 'javtext';
+                        var tdE2 = $("td[style='vertical-align: top;']")[1];
+                        if (tdE2) tdE2.id = 'javtext';
                         $('#leftmenu').remove();
                         $('#rightcolumn').attr("style", "margin: 0px 0px 0px 0px;width: 100%;padding: initial;");
                         $(tdE.parentElement).append('<td id="hobby" style="vertical-align: top;"></td>');
@@ -3428,6 +3451,7 @@
                                 console.log('挊的番号：', main.cur_vid);
                             }
                             catch (e) {
+                                console.log('挊的番号解析失败：', e);
                                 main.cur_vid = '';
                             }
                             if (main.cur_vid) {
