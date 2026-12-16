@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name         JAV老司机
 // @namespace    https://sleazyfork.org/zh-CN/users/25794
-// @version      3.10.1
+// @version      3.11.0
 // @supportURL   https://sleazyfork.org/zh-CN/scripts/25781/feedback
 // @source       https://github.com/hobbyfang/javOldDriver
-// @description  JAV老司机神器,支持各Jav老司机站点。拥有高效浏览Jav的页面排版，JAV高清预览大图，JAV列表无限滚动自动加载，合成“挊”的自动获取JAV磁链接，一键自动115离线下载，番号详情页一键搜索/保存中文字幕。。。。没时间解释了，快上车！
+// @description  JAV老司机（JavLibrary 专用）。拥有高效浏览Jav的页面排版，JAV高清预览大图，JAV列表无限滚动自动加载，合成“挊”的自动获取JAV磁链接，一键自动115离线下载，番号详情页一键搜索/保存中文字幕。。。。没时间解释了，快上车！
 // @author       Hobby
 
 // @require      https://lib.baomitu.com/jquery/2.2.4/jquery.min.js
@@ -20,31 +20,6 @@
 // @include      *://*javlib.com/*
 // @include      *://*o83h.com/*
 // @include      *://*r86m.com/*
-
-// javbus有无码jav资源、论坛
-// @include      *://*javbus.com/*
-// @include      *://www.*bus*/*
-// @include      *://www.*javsee*/*
-// @include      *://www.*seejav*/*
-
-// onejav有FC2资源、排行榜
-// @include      *://*onejav.com/*
-
-// avsox有无码jav资源，含FC2  tellme.pw/avsox
-// @include      *://*avsox.*/*
-
-// jav321有素人资源、排行榜      
-// @include      *://*jav321.com/video/*
-
-// javdb有各资源排行榜，但部分需付费  javdb.com
-// @include      *://*javdb*.com/*
-
-// @include      *://*javstore.*/*
-// @include      *://*avmoo.*/*
-// @include      ://tellme.pw/avmoo
-// @include      *://115.com/*
-// @include      *://*.quark.cn/list*
-// @include      *://www.*dmm*/*
 
 // @run-at       document-idle
 // @grant        GM_xmlhttpRequest
@@ -78,6 +53,7 @@
 // 已知问题：javlib加了Cloudflare防御，目前更新版本利用新网址列表功能已经复活8成以上，代价是2秒左右刷新一个列表的番号。目前只能这样了。
 //          如有更优方案，可留言反馈。另外blogjav站已经能访问了，但新番号基本无预览图了，就做一个备用预览大图源吧。
 
+// v3.11.0 仅保留 JavLibrary 站点功能，移除其他站点脚本、入口与相关配置。
 // v3.10.1 javlib 样张行追加 blogjav 普通封面（如 PRED-913.jpg），与 1080p 封面同款式。
 // v3.10.0 番号详情页新增“字幕下载”按钮：迅雷字幕库 + subtitlecat 搜索，自动识别简繁与格式，直接保存字幕文件。
 // v3.9.9  样张放大浮层支持滚轮和按钮缩放，拖动、点击关闭保持。
@@ -146,8 +122,6 @@
 /* jshint -W097 */
 (function () {
     'use strict';
-    const EMPTY_IMAGE_DATA = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAB4CAMAAABsOSjPAAAAn1BMVEUAAAD/lgD/x3f/zoj/nRH/3Kr/+e7/sD//68z/1Zj/qzP/skT/uVX/9eX/pCL/oh3/wGb/8d3/4LL/5Lv/2aL/tUv/kAD/0o//9uj/v2L/mQn//vv//Pf/rjf/+vL/1pn/2pT/mAX/kwD/+/X/9OH/4rb/qzD/qSX/mAH/6sn/6cL/26f/y4D/nxr/vV7/uU//wnH/7tb/1YX/wEL/nypWdfcGAAAAAXRSTlMAQObYZgAABOdJREFUeNrs2F1TgkAYhmGeRMRWLbDlS5BAUPysqf7/b6sYt600dQ8a3nW4T3Teo2uWHRYw2tquMOiU5mhDl64ADR36jdZhsVv0X7XoFn2iFt2iT9Si/wG93AxY73Q8fLAooW2GizI7MRm0j4tLCiJoBTPyN4sE2s6h0o4EmkMprySAXmaK6CcC6A0UG1nNowdQLFo2j2aQmTxMKpyrbB7dk5rd54VfLXAmlxI6NOqKrUZocygOG43QXEycSB90KCZTUx90Mvk6bvRBV+P95F6jPY1RUQ9SrW55uPOdqR3id3kUEUYDkZkdmu8da731KrLoI3mPxkfDV486Ovthrps800aPUrs7l2ZR6uV00XPrc2GZMMtWC7Lo26Aez7gwyyxGFJ0MxWHOhVlmlW7pugE1dL03hPpl/y/wA2KfxX6gk++62cSoixkShxba9fuywjgsfgKwHZNCHyuYfVtvjjqfOHqdSWHMsG8XU0Z3I6Av98ZXi5vOR5uNQxDtVoBQzzhk+f63Sw+9juQenjKiz9Pj/oNsnQ4qYeNpZ0H1JYBBsWzVPPoZim2L5tElFOsRuOXFc6iVEkAbXSiVTCigjRAKmTaNE/G9nfNtbRsGwnjudBKW5Gk2ZtCtsJcb7N2+/5ebHv1JXROEkkFxih6IkSr57ufrnaQ2Ia93UP/4c5pt3Ar16dvfE509XpT/Hb62FX593852YHp9+dLWz3MfTfc686cQbmpAD+iGBvSAbmhAD+iGBvSAbmhAD+iGBvSAbuhjoDdKErYPmDSBttISWRvzhJI899m1tDShFRW5B6AnomBqSzXn3fWWANPchDbMMxF74segq3khf/h3X3g3b+Ek02V3aUFX+2QuD2l9e6vFH35VimjaQaPTr7mVHtW+XB6TAXRO5uVgRP8fNPdCM81WyCsp0dOeiBaDGY4o28GgqB00C7l8s5RhHx8iUFK4BW0dkdMpoyY493E4TJ5ydFUgCoFUL/RMQkViriXKGKgIS26pN2ht4a1Az7WkpZg5FuIGs8XBlrocp2uC59LNsv3QlO/2uH9DgwEINws7kmSdWWqZAE7jQRSMlGGPJULzgnv0EVqn1W9B6WP2CqcuuaJkZioOSN8BHVZHHoZtZIELXEL8cQ7JQrIiVXgPfXGYBCOeJKWGOmYEoANHpUBbuPKANrUFCy6aVWkJNdIPzYBzIArx4hBPQJucDj72HYVdduThtMXQpsjF4SVX0RFaJ9LqJLl0FTqatQgDPNdlowNaXyPtk5EKyPl2kzyuggdBytj96pGjKiTLFdqRugFt3kFzju+a/Sm0MnTOvP5IAzVlAeotxF6YLlYigaDAHfh8gpw8rhU6Q0U5pIdGKekMvd2ABqCCWcYMC9S5ACAxVS38diEaR1kqBwoGcImvrAAbUC7J2ny/eVtAgw1yZUjfgjZCZXE3lOUL9BxdrVIdNKEnKuIYX1egLZy4sphMBq0ggAB13bprOCu1zwsWCqORHmiXM8hSn9HCZ/aspdC000Nx1npZGVXFKl0AwmwvVuU5a4lcXgOqlLqy8ARUZnUcgnjXMdcjiI4ty7q4W9kWHjXx2oDul+rdiU/yR4C28SV9B5SzQJtr0nfoLNDlIOFNz9zTQKfi031TzwN9hwb0gG5oQA/oDxR9iq80ehI9PfQT6amhh4Y+k/4BYXA+w/0JM4sAAAAASUVORK5CYII=';
-    const JAVDB_ITEM_SELECTOR = '.movie-list.v.cols-4.vcols-8 .item, .movie-list.v.cols-4.vcols-5 .item, .movie-list.h.cols-4.vcols-8 .item, .movie-list.h.cols-4.vcols-5 .item';
     const BTSOW_DOMAIN = 'btsow.motorcycles';
     const JAVDB_DOMAIN = 'javdb.com';
     const TORRENTKITTY_DOMAIN = 'www.torrentkitty.one';
@@ -363,14 +337,8 @@
             if (isNewVersion || GM_getValue('javdb_url', undefined) === undefined) {
                 GM_setValue('javdb_url', JAVDB_DOMAIN);
             }
-            if (isNewVersion || GM_getValue('javlib_url', undefined) === undefined) {
-                GM_setValue('javlib_url', 'www.javlibrary.com');
-            }
             if (isNewVersion || GM_getValue('javbus_url', undefined) === undefined) {
                 GM_setValue('javbus_url', 'www.javbus.com');
-            }
-            if (isNewVersion || GM_getValue('avsox_url', undefined) === undefined) {
-                GM_setValue('avsox_url', 'avsox.click');
             }
             // 首次升级时把磁链搜索渠道默认切换到 NYAA（只执行一次）
             if (GM_getValue('nyaa_first', 1) !== 0 && !GM_getValue('javOldDriver_nyaa_migrated', false)) {
@@ -401,7 +369,7 @@
             let subtitlecat_true = GM_getValue('subtitlecat_enable', 1) !== 0 ? 'checked' : '';
 
             let dom = `<div>
-                       <label class="tm-setting">jav各站开启瀑布流(自动加载下一页)<input type="checkbox" id="scroll_true" ${scroll_true} class="tm-checkbox"></label>
+                       <label class="tm-setting">开启瀑布流(自动加载下一页)<input type="checkbox" id="scroll_true" ${scroll_true} class="tm-checkbox"></label>
                        <label class="tm-setting">磁链搜索NYAA优先<input type="checkbox" id="nyaa_first" ${nyaa_first_true} class="tm-checkbox"></label>
                        <label class="tm-setting">磁链按版本偏好排序<input type="checkbox" id="preferred_sort" ${preferred_sort_true} class="tm-checkbox"></label>
                        <label class="tm-setting">详情页显示字幕下载<input type="checkbox" id="subtitle_button" ${subtitle_button_true} class="tm-checkbox"></label>
@@ -411,9 +379,7 @@
                        <label class="tm-setting">btdig网址<input type="text" id="btdig_url" class="tm-text" value="${GM_getValue('btdig_url')}"></label>
                        <label class="tm-setting">nyaa网址<input type="text" id="nyaa_url" class="tm-text" value="${GM_getValue('nyaa_url')}"></label>
                     <label class="tm-setting">torrentkitty网址<input type="text" id="torrentkitty_url" class="tm-text" value="${GM_getValue('torrentkitty_url')}"></label>
-                       <label class="tm-setting">javlib网址<input type="text" id="javlib_url" class="tm-text" value="${GM_getValue('javlib_url')}"></label>
                        <label class="tm-setting">javbus网址<input type="text" id="javbus_url" class="tm-text" value="${GM_getValue('javbus_url')}"></label>
-                       <label class="tm-setting">avsox网址<input type="text" id="avsox_url" class="tm-text" value="${GM_getValue('avsox_url')}"></label>
                     </div>`;
             let $dom = $(dom);
             Swal.fire({
@@ -432,9 +398,7 @@
                     GM_setValue('nyaa_url', $('#nyaa_url').val());
                     GM_setValue('torrentkitty_url', $('#torrentkitty_url').val());
                     GM_setValue('javdb_url', $('#javdb_url').val());
-                    GM_setValue('javlib_url', $('#javlib_url').val());
                     GM_setValue('javbus_url', $('#javbus_url').val());
-                    GM_setValue('avsox_url', $('#avsox_url').val());
                     GM_setValue('nyaa_first', $('#nyaa_first')[0].checked ? 1 : 0);
                     GM_setValue('preferred_sort', $('#preferred_sort')[0].checked ? 1 : 0);
                     GM_setValue('subtitle_button', $('#subtitle_button')[0].checked ? 1 : 0);
@@ -742,16 +706,6 @@
             return avid;
         }
         /**
-         * 获取查询onejav的url
-         * @param {string} avid 番号
-         * @returns {string}  返回符合onejav查询番号参数的url
-         */
-        static getOneJavSearchUrl(avid) {
-            //FC2-PPV-9999999 => 9999999 , ABP-999 => ABP999
-            avid = avid.replace(/-|FC2|PPV/g, "");
-            return "https://onejav.com/search/" + avid;
-        }
-        /**
          * 获取查询blogjav的番号处理过后的查询字符
          * @param {string} avid 番号
          * @returns {string}  返回番号处理过后的查询字符
@@ -769,28 +723,6 @@
                 cd = prefix + "+" + num;
             }
             return cd;
-        }
-        /**
-         * 获取查询jav321的url
-         * @param {string} avid 番号
-         * @returns {Promise}  返回符合Jav321查询番号参数的url
-         */
-        static getJav321SearchUrl(avid) {
-            // 测试 todo
-            return new Promise((resolve, reject) => {
-                GM_xmlhttpRequest({
-                    method: "POST",
-                    url: 'https://www.jav321.com/search',
-                    headers: {
-                        'Content-Type': 'application/x-www-form-urlencoded'
-                    },
-                    data: "sn=" + avid,
-                    timeout: 20000,
-                    onload: (r) => resolve(r.finalUrl),
-                    onerror: (r) => reject(`查找jav321的 ${avid} 出错了`),
-                    ontimeout: (r) => reject(`查找jav321的 ${avid} 超时了`)
-                });
-            });
         }
         /**
          * 获取查询javstore的url
@@ -823,27 +755,6 @@
             });
         }
         /**
-         * jav321链接加入鼠标点击打开页面事件
-         * @param {jQuery} $ele 链接元素
-         * @param {String} avid 番号
-         * @returns {jQuery} 链接元素
-         */
-        static jav321LinkMousedown($ele, avid) {
-            $ele.mousedown((e) => {
-                //鼠标左键 0  鼠标中键滚轮 1
-                if (e.button < 2) {
-                    Common.getJav321SearchUrl(avid).then((url) => {
-                        if (url && !(/https:\/\/www.jav321.com\/search/).test(url)) {
-                            GM_openInTab(url, { active: !e.button, insert: true, setParent: true });
-                        } else {
-                            Common.notifiy(`Jav321查无此番号: ${avid}`, '换个JAV站点查找试试吧!', icon, "");
-                        }
-                    }).catch((errMsg) => Common.notifiy(errMsg));
-                }
-            });
-            return $ele;
-        }
-        /**
          * javstore链接加入鼠标点击打开页面事件
          * @param {jQuery} $ele 链接元素
          * @param {String} avid 番号
@@ -868,96 +779,11 @@
             return $ele;
         }
         /**
-         * 加入AV预览内容图使用的CSS
-         */
-        static addAvImgCSS() {
-            GM_addStyle(`
-                    .min {max-width: 260px;max-height: 260px;width: auto;height:auto;cursor: pointer;} /*Common.addAvImg使用*/
-                    .max {max-width: 480px;max-height: 480px;width: auto;height:auto;cursor: pointer;} /*Common.addAvImg使用*/
-                `);
-        }
-        /**
-         * 加入AV预览内容图
-         * @param {string} avid av唯一码
-         * @param {function} func 函数
-         * @param {boolean} isZoom 是否放大,默认true
-         */
-        static addAvImg(avid, func, isZoom) {
-            let p = Common.getBigPreviewImgUrlFromBlogjav(avid);
-            let p2 = Common.getBigPreviewImgUrlFromJavStore(avid);
-            p.then(imgUrl => {
-   
-                if (!imgUrl || imgUrl === null) {
-                    addJavArchiveImg.call(this);
-                    return;
-                }
-
-                Common.requestGM_XHR({
-                    method: 'HEAD',
-                    url: imgUrl,
-                    headers: { 'referrer': imgUrl.replace(/^(https?:\/\/[^\/#&]+).*$/, '$1') },
-                    timeout: 5000
-                }).then(result => {
-                    if (result.status == 200 && (imgUrl.replace(/^https?:\/\//, '') == result.finalUrl.replace(/^https?:\/\//, '') || result.finalUrl.search(/removed.png/i) < 0)) {
-                        GM_deleteValue(`temp_img_url_${avid}`);
-                        addImg(imgUrl, func, isZoom);
-                        Promise.resolve();
-                    } else {
-                        return Promise.reject("error");
-                    }
-                }).catch(msg => {
-                    console.log("blogjav获取的图片地址已经被移除或加载失败" + msg);
-                    addJavArchiveImg.call(this);
-                });
-
-                function addJavArchiveImg() {
-                    p2.then(url => {
-                        imgUrl = GM_getValue(`temp_img_url_${avid}`, "");
-                        if (imgUrl === "") {
-                            console.log(`${avid} 没有找到预览图`);
-                            addImg(EMPTY_IMAGE_DATA, func, false);
-                        } else {
-                            GM_deleteValue(`temp_img_url_${avid}`);
-                            addImg(imgUrl, func, isZoom);
-                        }
-                    });
-                }
-
-                function addImg(targetImgUrl, func, isZoom) {
-                    console.log("显示的图片地址:" + targetImgUrl);
-                    //创建img元素,加载目标图片地址
-                    //创建新img元素
-                    let className = "max";
-                    if (isZoom != undefined && !isZoom) {
-                        className = "min";
-                    }
-                    let $img = $(`<img id="javRealImg" title="点击可放大缩小 (图片正常时)" class="${className}"></img>`);
-                    $img.attr("src", targetImgUrl);
-                    $img.attr("style", "float: left;cursor: pointer;");
-                    $img.click(function () {
-                        if ($(this).hasClass('max')) {
-                            $(this).attr("class", 'min');
-                            this.parentElement.parentElement.scrollIntoView();
-                        }
-                        else {
-                            $(this).attr("class", 'max');
-                        }
-                    });
-                    //将新img元素插入指定位置
-                    func($img);
-                }
-            });
-        }
-        /**
          * 根据番号从blogjav获取封面与预览图Url
          * @param {string} avid av唯一码
          * @returns {Promise} { hdCover, cover, lastSample }，每项为图片Url或null
          */
         static getBlogJavPreviewImages(avid) {
-            // oneJav 取消获取blogjav预览图
-            if ((/(OneJAV)/g).test(document.title)) {
-                return Promise.resolve(null);
-            }
             // 解析 blogjav 文章内的预览图（兼容 pixhost / imagetwist / javfree 等图床）
             function parseImgs(doc) {
                 let img_array = $(doc).find('.entry-content img').filter((i, img) => {
@@ -1060,87 +886,9 @@
             });
         }
         /**
-         * 根据番号从blogjav获取大预览图Url
-         * @param {string} avid av唯一码
-         * @returns {Promise} 大预览图Url地址
-         */
-        static getBigPreviewImgUrlFromBlogjav(avid) {
-            return Common.getBlogJavPreviewImages(avid).then(imgs => {
-                if (!imgs) return null;
-                // 优先 1080p 封面，找不到再取最后一张样张
-                return imgs.hdCover || imgs.lastSample;
-            });
-        }
-        /**
-         * 根据番号从JavStore获取大预览图Url，并且缓存到GM中
-         * @param {string} avid av唯一码
-         */
-        static getBigPreviewImgUrlFromJavStore(avid) {
-            //异步请求搜索JavStore的番号（站点已改版，使用 /search/?q=）
-            GM_setValue(`temp_img_url_${avid}`, "");
-            return Common.request(`https://javstore.net/search/?q=${encodeURIComponent(avid)}`, "", 15000).then((result) => {
-                if (!result.loadstuts) return;
-                let doc = Common.parsetext(result.responseText);
-                let a_array = $(doc).find('a[href*="-pn.html"]');
-                let reg = RegExp(avid.replace(/-/g, ".*"), "gi");
-                let $a = null;
-                for (let i = 0; i < a_array.length; i++) {
-                    let text = a_array[i].textContent || '';
-                    if (text.search(reg) < 0) continue;
-                    if (!$a) $a = a_array[i];
-                    // 优先全高清/无码版本
-                    if (/Uncensored|FHD|4K/i.test(text)) {
-                        $a = a_array[i];
-                        break;
-                    }
-                }
-                if (!$a) {
-                    console.log("javstore未找到番号");
-                    return;
-                }
-                let javUrl = $a.getAttribute('href');
-                if (javUrl.indexOf('http') !== 0) javUrl = 'https://javstore.net' + javUrl;
-                //异步请求调用内页详情的访问地址
-                return Common.request(javUrl, "http://pixhost.to/").then((result) => {
-                    if (!result.loadstuts) return;
-                    let doc = Common.parsetext(result.responseText);
-                    // 取最后一张样张（如 pred00913jp-10.jpg），找不到再退回封面
-                    let imgUrl = '';
-                    let $shots = $(doc).find('img.screenshot-img');
-                    if ($shots.length > 0) {
-                        let $last = $($shots[$shots.length - 1]);
-                        imgUrl = $last.attr('data-src') || $last.attr('src') || '';
-                    }
-                    if (!imgUrl) {
-                        let $cover = $(doc).find(`img[alt*="${avid}"]`).first();
-                        imgUrl = $cover.attr('data-src') || $cover.attr('src') || '';
-                    }
-                    if (!imgUrl) {
-                        console.log("javstore未匹配到预览图");
-                        return;
-                    }
-                    return Common.requestGM_XHR({
-                        method: 'HEAD',
-                        url: imgUrl,
-                        headers: { 'referrer': imgUrl.replace(/^(https?:\/\/[^\/#&]+).*$/, '$1') },
-                        timeout: 5000
-                    }).then(result => {
-                        if (result.status == 200 && (imgUrl.replace(/^https?:\/\//, '') == result.finalUrl.replace(/^https?:\/\//, '') || result.finalUrl.search(/removed.png/i) < 0)) {
-                            console.log("javstore获取的图片地址:" + imgUrl);
-                            GM_setValue(`temp_img_url_${avid}`, imgUrl);
-                            return Promise.resolve(imgUrl);
-                        } else {
-                            console.log("javstore获取的图片地址已经被移除或加载失败");
-                            return Promise.resolve();
-                        }
-                    });
-                });
-            });
-        }
-        /**
-         * 
-         * @param {string} key 
-         * @param {string} site 
+         *
+         * @param {string} key
+         * @param {string} site
          * @returns {Promise}  Promise内实现异步返回参数url
          */
         static searchBing(key,site,other) {
@@ -2379,17 +2127,10 @@
         }
 
         static entryHtml(style) {
-            if (style === 'javlib') {
-                return '<div id="jav-sub-entry" class="item"><table><tbody><tr>' +
-                    '<td class="header">字幕下载:</td>' +
-                    '<td><a href="javascript:void(0);" class="jav-sub-trigger">搜索/下载</a></td>' +
-                    '</tr></tbody></table></div>';
-            }
-            if (style === 'javdb') {
-                return '<div id="jav-sub-entry"><a href="javascript:void(0);" class="button is-info is-small jav-sub-trigger">字幕下载</a></div>';
-            }
-            return '<p id="jav-sub-entry"><span class="header">字幕下载:</span> ' +
-                '<a href="javascript:void(0);" class="jav-sub-trigger" style="color: rgb(204, 0, 0);">搜索/下载</a></p>';
+            return '<div id="jav-sub-entry" class="item"><table><tbody><tr>' +
+                '<td class="header">字幕下载:</td>' +
+                '<td><a href="javascript:void(0);" class="jav-sub-trigger">搜索/下载</a></td>' +
+                '</tr></tbody></table></div>';
         }
 
         static mount(avid, options) {
@@ -2398,9 +2139,8 @@
             if (!code) return false;
             if ($('#jav-sub-entry').length) return true;
             Subtitle.addStyle();
-            let style = options && options.style ? options.style : 'javbus';
             let anchors = options && options.anchors ? options.anchors : [];
-            let $entry = $(Subtitle.entryHtml(style));
+            let $entry = $(Subtitle.entryHtml());
             $entry.find('.jav-sub-trigger').attr('data-avid', code).on('click', function (e) {
                 e.preventDefault();
                 Subtitle.openPanel($(this).attr('data-avid') || code);
@@ -2548,24 +2288,6 @@
 
 
         /**
-         * javbus详情页磁链列表增加复制、115离线快捷键功能函数
-         */
-        static javbusUs() {
-            $('#magnet-table tbody tr td[colspan="4"]').attr("colspan", "5");
-            let tr_array = $('#magnet-table tr[height="35px"]');
-            for (var i = 0; i < tr_array.length; i++) {
-                let trEle = tr_array[i];
-                let magnetUrl = $(trEle).find("td a")[0].href;
-                $(trEle).append("<td style='text-align:center;'><div><a class='nong-copy' href='" + magnetUrl + "'>复制</a></div></td>");
-                $(trEle).append("<td><div class='nong-offline'><a class='nong-offline-download' target='_blank' "
-                    + "href='http://115.com/?tab=offline&amp;mode=wangpan'>115离线</a></div></td>");
-                $(trEle).attr("maglink", magnetUrl);
-                $(trEle).find(".nong-copy")[0].addEventListener('click', thirdparty.nong.magnet_table.handle_event, false);
-                $(trEle).find(".nong-offline-download")[0].addEventListener('click', thirdparty.nong.magnet_table.handle_event, false);
-            }
-        }
-
-        /**
          * 初始化同步保存数据方法
          */
         static syncSaveData() {
@@ -2706,7 +2428,7 @@
         }
 
         /**
-         * 针对页面的番号信息增加功能及样式修改. javlib和javbus共同使用
+         * 针对页面的番号信息增加功能及样式修改. javlib使用
          * @returns {string} 番号
          */
         static getAvidAndChgPage() {
@@ -3253,587 +2975,13 @@
                 }//番号影片详情页处理end
             }
         }
-
-        static javBusScript() {
-            let a3 = this.waterfallButton();
-            if ((/(JavBus|AVMOO|AVSOX)/g).test(document.title) || $("footer:contains('JavBus')").length) {
-                GM_addStyle(`
-                    .info p {line-height: 18px!important;} 
-                    .screencap img{	width:100%;	max-width: 1000px;}
-                `);
-                // 新增FC2菜单入口
-                $('#navbar ul.nav.navbar-nav li:eq(0)').after(`<li><a href="https://onejav.com/popular/?amateur=1" target="_blank" style="color: red;">FC2</a></li>`);
-                // 新增VR菜单入口
-                $('#navbar ul.nav.navbar-nav li:eq(0)').after('<li><a href="/search/VR&type=1" style="color: red;">VR</a></li>');
-                // 指定站点页面加入瀑布流控制按钮
-                let li_elem = document.createElement('li');
-                $(li_elem).append($(a3));
-                // JavBus
-                $(".visible-md-block").closest(".dropdown").after($(li_elem));
-                // AVMOO|AVSOX
-                $(".active").closest(".navbar-nav").append($(li_elem));
-                $(".ad-box").remove();
-
-                // 瀑布流脚本
-                thirdparty.waterfallScrollInit();
-
-                //获取番号影片详情页的番号  例如：https://www.javbus.com/AVVR-323
-                if ($('.header').length && $('meta[name="keywords"]').length) {
-                    let AVID = this.getAvidAndChgPage();
-                    Common.addBrowseJavidCache(AVID);
-
-                    //加入坐标div，辅助插入元素
-                    $('p.header').before('<p id="zuobiao"></p>');
-                    let $p_zuobiao = $('#zuobiao');
-
-                    console.log("番号输出:" + AVID);
-                    Common.addAvImg(AVID, ($img) => {
-                        //https://www.javbus.com/CHN-141
-                        let divEle = $("div[class='col-md-3 info']")[0];
-                        $(divEle).attr("id", "video_info");
-                        if (divEle) {
-                            $(divEle.parentElement).append($img);
-                        }
-                    }, false);//javbus 默认不放大
-
-                    // 挊
-                    thirdparty.nong.searchMagnetRun();
-
-                    //加入dmm评分数据
-                    let a_imgs = $('#sample-waterfall>a');
-                    if (a_imgs.length && !$('a.avatar-box[href*="uncensored"]').length && !location.hostname.includes('javbus.org')
-                        && $('#sample-waterfall>a[href*="pics.dmm"]').length) {
-                        let p1 = Common.getDmmData(`https://www.dmm.co.jp/digital/videoa/-/detail/=/cid=${Common.getDmmId(a_imgs[0].href)}/`);
-                        p1.then((dmmData) => {
-                            $p_zuobiao.before(`
-                                <p>
-                                    <span class="header">
-                                        <a target="_blank" href="${dmmData.url}" style="color: blue;">
-                                        DMM&nbsp;评:</a>
-                                    </span>
-                                    ${dmmData.score.replace("点", "分")}, ${dmmData.user_num}人评, ${dmmData.collect_num}收藏
-                                </p>
-                            `);
-                        });
-                    }
-
-                    //加入javdb评分数据
-                    Common.getJavDbData(AVID).then((javdbData) => {
-                        let score = javdbData.score.trim().replace("由", "").replace("人評價", "人评");
-                        $p_zuobiao.after(`
-                            <p>
-                                <span class="header"><a target="_blank" href="${javdbData.url}" style="color: blue;">javdb评:</a></span>
-                                ${score}
-                            </p>
-                        `);
-                    });
-
-                    //查找115是否有此番号
-                    Common.search115Data(AVID, (BOOLEAN_TYPE, playUrl, pc) => {
-                        if (BOOLEAN_TYPE) {
-                            let $imgObj = $('.bigImage');
-                            $imgObj.after(`
-                                <div style="position: absolute;width: 100%;height: 12%;background: rgba(0,0,0,0.5);top: 88%;left: 0;">
-                                    <p style="color: white;font-size: 46px;margin: 0 0 0px;display: inline-block;text-align: left;">115网盘已拥有此片</p>
-                                    <a target="_blank" href="${playUrl}">
-                                    <p style="color: white;font-size: 46px;margin: 0 0 0px;display: inline-block;text-align: right;width: 50%;">115在线播放 ►</p></a>
-                                </div>
-                            `);
-                        }
-
-                    });
-
-                    //查找夸克是否有此番号
-                    Common.searchQuarkData(AVID).then(result => {
-                        if (result.isHave) {
-                            let $imgObj = $('.bigImage');
-                            $imgObj.after(`
-                                <div style="position: absolute;width: 100%;height: 12%;background: rgba(0,0,0,0.5);top: 88%;left: 0;">
-                                    <p style="color: white;font-size: 46px;margin: 0 0 0px;display: inline-block;text-align: left;">夸克网盘已有此片</p>
-                                    <a target="_blank" href="${result.playUrl}">
-                                    <p style="color: white;font-size: 46px;margin: 0 0 0px;display: inline-block;text-align: right;width: 50%;">夸克在线播放 ►</p></a>
-                                </div>
-                            `);
-                        }
-                    });
-
-                    //加入在线预览跳转
-                    $('.col-md-3.info').append(`
-                        <p>
-                            <span class="header">在线预览:</span>
-                            <a href="https://missav.com/cn/${AVID}" target="_blank" style="color: rgb(204, 0, 0);" title="需解封印">missav&nbsp;</a>
-                            <a href="https://${MMTV_DOMAIN}/zh/censored_search/all/${AVID}/1.html" target="_blank" style="color: rgb(204, 0, 0);" title="需解封印">7mmtv&nbsp;</a>
-                            <a href="https://supjav.com/zh/?s=${AVID}" target="_blank" style="color: rgb(204, 0, 0);" title="需解封印">supjav&nbsp;</a>
-                        </p>
-                    `);
-                    // 加入javlib的跳转链接
-                    $('.col-md-3.info').append(`
-                        <p id="linkJump">
-                            <span class="header">JAV跳转:</span>
-                            <a href="https://${GM_getValue('javlib_url')}/cn/vl_searchbyid.php?keyword=${AVID}" target="_blank" style="color: rgb(204, 0, 0);">JavLib&nbsp;</a>
-                        </p>
-                    `);
-                    // javstoreLink
-                    let $a = $(`<a title="综合 JAV资源站" href="javascript:void(0);" style="color: rgb(204, 0, 0);">JavStore&nbsp;</a>`);
-                    $('#linkJump').append(Common.javstoreLinkMousedown($a, AVID));
-
-                    // 字幕下载入口
-                    Subtitle.mount(AVID, {
-                        style: 'javbus',
-                        anchors: [
-                            { selector: '.col-md-3.info', position: 'append' },
-                            { selector: '#video_info', position: 'append' },
-                            { selector: 'p.header', position: 'after' }
-                        ]
-                    });
-
-                    // 修改javbus磁链列表头，增加两列
-                    $('#magnet-table tbody tr').append('<td style="text-align:center;white-space:nowrap">操作</td><td style="text-align:center;white-space:nowrap">离线下载</td>');
-                    // 先执行一次，针对已经提前加载出磁链列表结果时有效
-                    this.javbusUs();
-                    // 针对为提前加载出磁链列表结果，通过dom元素是否改变事件来判断是否执行功能。
-                    // $('#magnet-table').on("DOMNodeInserted", () => {
-                    //     // 触发后关闭监听事件
-                    //     $('#magnet-table').off();
-                    //     this.javbusUs();
-                    // });
-
-                    // 使用MutationObserver API替换DOMNodeInserted
-                    const observer = new MutationObserver((mutationsList, observer) => {
-                        // 触发后关闭监听事件
-                        observer.disconnect(); // 停止监听
-                        this.javbusUs();
-                    });
-                    // 指定要观察的目标节点
-                    const targetNode = document.getElementById('magnet-table');
-                    // 配置观察选项
-                    const config = { childList: true };
-                    // 开始观察目标节点
-                    observer.observe(targetNode, config);
-                }
-            }
-        }
-
-        static oneJavScript() {
-            if ((/(OneJAV)/g).test(document.title)) { //todo 190404
-                GM_addStyle(`
-                    .column.is-5 {max-width: 82%;width: auto;}
-                    .column {flex-basis: inherit;flex-grow: inherit;width: 800px;}
-                    .container {max-width: 100%;width: 100%;}
-                    .has-text-grey-dark {max-width: 1000px;}
-                    .image {width: auto; max-width: 800px;}
-                `);
-                // 插入自己创建的div
-                $('div.container nav.pagination.is-centered').before("<div id='card' ></div>");
-                // 将所有番号内容移到新建的div里
-                $('div#card').append($('div.container div.card.mb-3'));
-                // 瀑布流脚本
-                thirdparty.waterfallScrollInit();
-            }
-        }
-
-        static jav321Script() {
-            if ((/(^JAV321)/g).test(document.body.innerText)) { //todo 190531
-                Common.addAvImgCSS();
-                GM_addStyle(`
-                    .col-md-3 {width: 20%;padding-left: 18px; padding-right: 2px;}
-                    .col-xs-12,.col-md-12 {padding-left: 2px; padding-right: 0px;}
-                    .col-md-7 {width: 79%;padding-left: 2px;padding-right: 0px;}
-                    .col-md-9 {width: max-content;}
-                    .col-md-offset-1 {margin-left: auto;}
-                    .hobby {display: inline-block;float: left;}
-                    .hobby_mov {width: 75%;}
-                    .hobby_p {color: white;font-size: 40px;margin: 0 0 0px;display: inline-block;text-align: right;width: 100%;}
-                `);
-                $(".col-md-7.col-md-offset-1.col-xs-12 .row .col-md-3 .img-responsive:eq(0)").offsetParent().attr("class", "hobby");
-                $("#video_overlay_sample").offsetParent().attr("class", "hobby_mov");
-                // 调整div位置
-                $('div.col-md-7.col-md-offset-1.col-xs-12').before($('div.col-xs-12.col-md-12')[0].parentElement);
-
-                let meta = $('small')[0];
-                let javID = '';
-                if (meta) {
-                    let arr = meta.textContent.split(" ");
-                    javID = arr[0];
-                }
-
-                // 字幕下载入口
-                if (javID) {
-                    Subtitle.mount(javID, {
-                        style: 'jav321',
-                        anchors: [
-                            { selector: '.col-md-3', position: 'append' },
-                            { selector: 'small', position: 'after' },
-                            { selector: '.panel.panel-info', position: 'before' }
-                        ]
-                    });
-                }
-
-                //查找115是否有此番号
-                if (javID) Common.search115Data(javID, (BOOLEAN_TYPE, playUrl, pc) => {
-                    if (BOOLEAN_TYPE) {
-                        let $imgObj = $('div.col-xs-12.col-md-12 img.img-responsive');
-                        $imgObj.after(`
-                            <div style="position: absolute;width: 100%;height: 22%;background: rgba(0,0,0,0.5);top: 78%;left: 0;">
-                                <a target="_blank" href="${playUrl}"><p class="hobby_p">115在线播放 ►</p></a>
-                            </div>
-                        `);
-                    }
-
-                    //插入预览图
-                    Common.addAvImg(javID, ($img) => {
-                        //https://www.jav321.com/video/300mium-391
-                        var divEle = $("div.col-md-9")[0];
-                        //$(divEle).attr("id", "video_info");
-                        if (divEle) {
-                            $(divEle).after($img);
-                        }
-                    }, !BOOLEAN_TYPE);
-
-                    Common.addBrowseJavidCache(javID);
-                });
-
-                $('.panel.panel-info:eq(0)').after($('.panel.panel-info:has(.table.table-striped)'));
-
-                // 修改jav321磁链列表头，增加两列
-                $('table.table.table-striped tbody tr:eq(0)').append('<th>操作</th><th>离线下载</th>');
-
-                //详情页磁链列表增加复制、115离线快捷键功能函数
-                let tr_array = $('table.table.table-striped tbody tr:gt(0)');
-                for (var i = 0; i < tr_array.length; i++) {
-                    let trEle = tr_array[i];
-                    let magnetUrl = $(trEle).find("td a")[0].href;
-                    $(trEle).append(`
-                        <td style='text-align:center;'><div><a class='nong-copy' href='${magnetUrl}'>复制</a></div></td>
-                        <td><div class='nong-offline'>
-                        <a class='nong-offline-download' target='_blank' href='http://115.com/?tab=offline&amp;mode=wangpan'>115离线</a>
-                        </div></td>
-                    `);
-                    $(trEle).attr("maglink", magnetUrl);
-                    $(trEle).find(".nong-copy")[0].addEventListener('click', thirdparty.nong.magnet_table.handle_event, false);
-                    $(trEle).find(".nong-offline-download")[0].addEventListener('click', thirdparty.nong.magnet_table.handle_event, false);
-                    //.addEventListener('click', this.handle_event, false);
-                }
-            }
-        }
-
-        static javDBScript() {
-            if ((/(JavDB)/g).test(document.title)) {
-                if ($('.app-desktop-banner').length) $('.app-desktop-banner').remove();
-                if ($('.modal.is-active.over18-modal').length) $('.modal.is-active.over18-modal').remove();
-
-                // 修改FC2菜单入口
-                $('.navbar-dropdown.is-boxed .navbar-item:contains("FC2")')
-                .attr("href","/advanced_search?type=3&score_min=4.2&score_max=&released_start=&released_end=&actors%5B%5D=&tags%5B%5D=&p=0&d=0&d=1&c=0&s=0&i=0&v=0&commit=檢索&lm=h").attr("style","color: red;");
-                // 新增VR菜单入口
-                $('.navbar-dropdown.is-boxed .navbar-item:eq(0)')
-                .after('<a class="navbar-item" href="/advanced_search?type=0&score_min=4.2&score_max=&released_start=&released_end=&actors%5B%5D=&tags%5B%5D=&tags%5B%5D=212%7CVR&p=0&d=0&d=1&c=0&s=0&i=0&v=0&commit=檢索&lm=h" style="color: red;">VR</a>');
-                
-
-                // 瀑布流脚本
-                thirdparty.waterfallScrollInit();
-
-                // 非小封面列表
-                if (!$("#waterfall").hasClass("v cols-4 vcols-8")) {
-                    // 如果没有，加入tabs元素
-                    if (!$(".tabs.is-boxed").length) {
-                        $("#waterfall").before(`<div class="tabs is-boxed" style="justify-content: flex-end;"></div>`);
-                    }
-                    // 加入一个锚点
-                    $(".tabs.is-boxed").before(`<a name="maodian" style="position: relative;top: -60px;"></a>`);
-                    // 加入排序与过滤功能
-                    $('.tabs.is-boxed').append(`
-                        <div style="display: flex;">
-                            <div class="is-active" style="border: 1px solid #3273dc;">
-                                <a id="javtopusernum" href="#maodian" style="background-color: white;color: #3273dc;font-weight: bold;">
-                                    <span>评分人数排序</span>
-                                </a>
-                            </div>
-                            <div class="is-active" style="border: 1px solid #3273dc;">
-                                <a id="javtopscore" href="#maodian" style="background-color: white;color: #3273dc;font-weight: bold;">
-                                    <span>JAV评分排序</span>
-                                </a>
-                            </div>
-                            <div style="border: 1px solid #3273dc;background-color: #f5f5f5;height: 2.8em;display: flex;">
-                                <a href="#maodian" style="color: #3273dc; font-weight: bold;">
-                                    <span>屏蔽评分人数&nbsp&lt;&nbsp</span>
-                                </a>
-                                <input id="offusernum" name="offusernum" class="input" placeholder="0&nbsp人数" min="0" max="9999" type="number" 
-                                        style="height: 1.5em;width: 5.5em;padding: 2px;margin: 0.6em 1em 0 0;">
-                            </div>
-                        </div>
-                    `);
-
-                    $('#javtopscore').click(() => {
-                        let div_array = $(JAVDB_ITEM_SELECTOR);
-                        div_array.sort((a, b) => {
-                            let a_score = parseFloat($(a).attr("score"));
-                            let b_score = parseFloat($(b).attr("score"));
-                            if (a_score > b_score) {
-                                return -1;
-                            } else if (a_score === b_score) {
-                                return 0;
-                            } else {
-                                return 1;
-                            }
-                        });
-                        // 删除Dom列表数据关系，重新添加排序数据
-                        div_array.detach().appendTo("#waterfall");
-                        $('#javtopscore').css("background-color", "#3273dc").css("color", "white");
-                        $('#javtopusernum').css("background-color", "white").css("color", "#3273dc");
-                    });
-
-                    $('#javtopusernum').click(() => {
-                        let div_array = $(JAVDB_ITEM_SELECTOR);
-                        div_array.sort((a, b) => {
-                            let a_score = parseFloat($(a).attr("usernum"));
-                            let b_score = parseFloat($(b).attr("usernum"));
-                            if (a_score > b_score) {
-                                return -1;
-                            } else if (a_score === b_score) {
-                                return 0;
-                            } else {
-                                return 1;
-                            }
-                        });
-                        // 删除Dom列表数据关系，重新添加排序数据
-                        div_array.detach().appendTo("#waterfall");
-                        $('#javtopusernum').css("background-color", "#3273dc").css("color", "white");
-                        $('#javtopscore').css("background-color", "white").css("color", "#3273dc");
-                    });
-
-                    $('#offusernum').change(() => {
-                        let offusernum = $('#offusernum').val();
-                        if (offusernum) {
-                            $(JAVDB_ITEM_SELECTOR).toArray().forEach(e => {
-                                parseInt($(e).attr("usernum")) < parseInt(offusernum) ? $(e).hide() : $(e).show();
-                            });
-                        }
-                    });
-
-
-                    if ($("div.video-detail")) {
-                        var AVID = '';
-                        if ($("a.button.is-white.copy-to-clipboard").length) {
-                            AVID = $("a.button.is-white.copy-to-clipboard")[0].dataset.clipboardText;
-                        }
-                        if (AVID) Common.addBrowseJavidCache(AVID);
-                        //去除广告
-                        $("div.top-meta").remove();
-
-                        //查找115是否有此番号
-                        if (AVID) Common.search115Data(AVID, (BOOLEAN_TYPE, playUrl, pc) => {
-                            if (BOOLEAN_TYPE) {
-                            let $imgObj = $("img.video-cover");
-                            $("div.column.column-video-cover a").before($imgObj);
-                            $("div.column.column-video-cover a").remove();
-                            $imgObj.after(`
-                                            <div style="position: absolute;width: 100%;height: 12%;background: rgba(0,0,0,0.5);top: 88%;left: 0;">
-                                                <p style="color: white;font-size: 40px;margin: 0 0 0px;display: inline-block;text-align: left;">115网盘已拥有此片</p>
-                                                <a target="_blank" href="${playUrl}">
-                                                <p style="color: white;font-size: 40px;margin: 0 0 0px;display: inline-block;text-align: right;width: 50%;">115在线播放 ►</p></a>
-                                            </div>
-                                        `);
-                            }
-                            console.log("番号输出:" + AVID);
-                        });
-            
-                        let mag_array = $("div.magnet-links .item");
-                        for (var i = 0; i < mag_array.length; i++) {
-                            let magEle = mag_array[i];
-                            let magnetUrl = $(magEle).find("a")[0].href;
-                            // console.log("磁链输出:" + magnetUrl);
-                            $(magEle).find(".buttons.column").append(`<button class=\"button is-info is-small nong-offline-download\" href=\"${magnetUrl}\" type=\"button\">&nbsp;115离线&nbsp;</button>`);
-                            $(magEle).find(".nong-offline-download")[0].addEventListener(
-                                "click",
-                                thirdparty.nong.magnet_table.handle_event,
-                                false
-                            );
-                        }
-
-                        // 字幕下载入口
-                        if (AVID) {
-                            Subtitle.mount(AVID, {
-                                style: 'javdb',
-                                anchors: [
-                                    { selector: 'div.video-detail h2.title', position: 'after' },
-                                    { selector: 'div.video-detail', position: 'prepend' }
-                                ]
-                            });
-                        }
-                    }
-                    
-                }
-            }
-        }
-
-        static javStoreScript() {
-            if ($('.all_page_javstore1 .danhgia_thich').length) {
-                GM_addStyle(`
-                    .category_news_main_right {width: 100%;}
-                    .boxoright {width: calc((100%) - 460px)}
-                    .boxoleft { background: #ffffff!important; width: 460px; padding: 0 5px;}
-                    .boxoleft > div { margin: 0 0 0 0; }
-                    .news_2n > h2 { margin: 10px 0 10px 0;}
-                    .onlinePlayLink {font-size: large; margin: 0 0 0 38px;}
-                `);
-                // 移除左侧右侧
-                if ($('.category_news_left_side,.slide_exlogo,.box_left_news.news_2n')) {
-                    $('.category_news_left_side,.slide_exlogo,.box_left_news.news_2n').remove();
-                }
-                // 显示大预览图
-                let img_array = $('.news a font[size*="+1"],.news a img[alt*=".th"]');
-                //if (img_array.length == 0) $(doc).find('.news a img[alt*=".th"]');
-                img_array.toArray().forEach(e => {
-                    let imgUrl = e.parentElement.href;
-                    if(e.tagName === 'IMG'){
-                        imgUrl = img_array[img_array.length - 1].src;
-                        imgUrl = imgUrl ? imgUrl : img_array[0].dataset.src;
-                        imgUrl = imgUrl.replace('pixhost.org', 'pixhost.to').replace('.th', '')
-                            .replace('thumbs', 'images').replace('//t', '//img')
-                            .replace(/[\?*\"*]/, '');
-                    }
-                    e.parentElement.href = "#";
-                    e.parentElement.target = "";
-                    e.parentElement.title = "返回顶部";
-                    $(e.parentElement).attr("style", "display: inherit;text-align: center;");
-                    let $img = $(`<img src="${imgUrl}" border="0">`);
-                    $(e.parentElement).append($img);
-                    e.parentElement.removeChild(e);
-                });
-
-                $(".boxoleft").append(`
-                    <div class="box_left_news news_2n">
-                        <h2><a href="javascript:void(0);">在线预览</a></h2>
-                        <div class="onlinePlayLink">
-                        </div>
-                        <h2><a href="javascript:void(0);">下载</a></h2>
-                    </div>
-                `);
-
-                // 挊
-                thirdparty.nong.searchMagnetRun();
-
-                $(".onlinePlayLink").append(`
-                    <a href="https://njav.tv/zh/search?keyword=${$('.boxoleft .box_left_news.news_2n').attr("avid")}" target="_blank" style="color: rgb(204, 0, 0);" title="">njav&nbsp;&nbsp;</a>
-                    <a href="https://missav.com/cn/${$('.boxoleft .box_left_news.news_2n').attr("avid")}" target="_blank" style="color: rgb(204, 0, 0);" title="此站需解封">missav&nbsp;&nbsp;</a>
-                    <a href="https://${MMTV_DOMAIN}/zh/censored_search/all/${$('.boxoleft .box_left_news.news_2n').attr("avid")}/1.html" target="_blank" style="color: rgb(204, 0, 0);" title="此站需解封">7mmtv&nbsp;&nbsp;</a>
-                    <a href="https://supjav.com/zh/?s=${$('.boxoleft .box_left_news.news_2n').attr("avid")}" target="_blank" style="color: rgb(204, 0, 0);" title="此站需解封">supjav&nbsp;&nbsp;</a>
-                `);
-
-                let javStoreCode = (
-                    $('.boxoleft .box_left_news.news_2n').attr('avid') ||
-                    (($('.name').text().match(/[A-Za-z0-9][A-Za-z0-9 _-]*/) || [''])[0] || '')
-                ).trim();
-                if (javStoreCode) {
-                    Common.addBrowseJavidCache(javStoreCode);
-                    Subtitle.mount(javStoreCode, {
-                        style: 'javstore',
-                        anchors: [
-                            { selector: '.boxoleft .box_left_news.news_2n', position: 'append' },
-                            { selector: '.onlinePlayLink', position: 'after' }
-                        ]
-                    });
-                }
-            }
-        }
-
-        static quarkScript() {
-            if ($('.VideoDetail--content-body--1KZ6K00').length) {
-                GM_addStyle(`
-                    .DetailLayout--content--14Z28Ay {width: 100%;margin-top: auto;}
-                    .VideoDetail--content--1LYsa87 {width: 100%;}
-                    .VideoDetail--content-body--1KZ6K00 {height: 920px;}
-                    .AnthologyList--anthology-list--Vlx6xtN {height: auto;}
-                    .VideoDetail--content-header--2Cto_s7 {height: auto;padding-top: 0px;}
-                `);
-                $('.DetailLayout--header-wrap--3cP6QaP').remove();
-                $('.VideoDetail--content--1LYsa87').append($('.VideoDetail--content-header--2Cto_s7'));
-                $('.VideoDetail--content--1LYsa87').append($('.VideoDetail--content-footer--3sQbRiy'));
-
-                let loop = setInterval(() => {
-                    if ($('.AnthologyList--anthology-title--1uEdKDT').length) {
-                        $('.AnthologyList--anthology-title--1uEdKDT').remove();
-                        clearInterval(loop);
-                    }
-                }, 500);
-            }
-        }
     }
 
     // 第三方脚本调用
     var thirdparty = {
-        // 登录115执行脚本，自动离线下载准备步骤
-        login115Run: () => {
-            if (domain.indexOf('115.com') >= 0) {
-                jav_userID = GM_getValue('jav_user_id', 0); //115用户ID缓存
-                //获取115ID
-                if (jav_userID === 0) {
-                    if (domain.indexOf('115.com') >= 0) {
-                        if (typeof (window.wrappedJSObject.user_id) != 'undefined') {
-                            jav_userID = window.wrappedJSObject.user_id;
-                            GM_setValue('jav_user_id', jav_userID);
-                            alert('115登陆成功！');
-                            return;
-                        }
-                    } else {
-                        //alert('请先登录115账户！');
-                        Common.notifiy("115还没有登录",
-                            '请先登录115账户后,再离线下载！',
-                            icon,
-                            'http://115.com/?mode=login'
-                        );
-                        GM_setValue('jav_user_id', 0);
-                    }
-                }
-
-                if (domain.indexOf('115.com') >= 0) {
-                    console.log('jav老司机:115.com,尝试获取userid.');
-                    jav_userID = GM_getValue('jav_user_id', 0);
-                    if (jav_userID !== 0) {
-                        console.log("jav老司机: 115账号:" + jav_userID + ",无需初始化.");
-                        return false;
-                    }
-                    jav_userID = $.cookie("OOFL");
-                    console.log("jav老司机: 115账号:" + jav_userID);
-                    if (!jav_userID) {
-                        console.log("jav老司机: 尚未登录115账号");
-                        return false;
-                    } else {
-                        console.log("jav老司机: 初始化成功");
-                        Common.notifiy('老司机自动开车', '登陆初始化成功,赶紧上车把!', icon, "");
-                        GM_setValue('jav_user_id', jav_userID);
-                    }
-                    return false;
-                }
-            }
-        },
         // 瀑布流脚本
         waterfallScrollInit: () => {
             var w = new thirdparty.waterfall({});
-            // javbus.com、avmo.pw、avso.pw
-            var $pages = $('div#waterfall div.item');
-            if ($pages.length) {
-                $pages[0].parentElement.parentElement.id = "waterfall_h";
-                // javbus.com
-                if ($("footer:contains('JavBus')").length) {
-                    w = new thirdparty.waterfall({
-                        next: 'a#next',
-                        item: 'div#waterfall div.item',
-                        cont: '.masonry',
-                        pagi: '.pagination-lg',
-                    });
-                }
-                //avmo.pw、avso.pw
-                if ((/(AVMOO|AVSOX)/g).test(document.title)) {
-                    w = new thirdparty.waterfall({
-                        next: 'a[name="nextpage"]', //nextpage
-                        item: 'div#waterfall div.item',
-                        cont: '#waterfall',
-                        pagi: '.pagination',
-                    });
-                }
-            }
             // javlibrary
             var $pages2 = $('div.videos div.video');
             if ($pages2.length) {
@@ -3848,34 +2996,6 @@
                     item: 'div.videos div.video',
                     cont: '#waterfall',
                     pagi: '.page_selector',
-                });
-            }
-            // onejav
-            var $pages3 = $('div.container div.card.mb-3');
-            if ($pages3.length) {
-                $pages3[0].parentElement.id = "waterfall";
-                w = new thirdparty.waterfall({
-                    next: 'a.pagination-next.button.is-primary',
-                    item: 'div.container div.card.mb-3',
-                    cont: '#waterfall',
-                    pagi: '.pagination.is-centered',
-                });
-            }
-
-            // javdb
-            var $pages4 = $(JAVDB_ITEM_SELECTOR);
-            if ($pages4.length) {
-                GM_addStyle(`
-                            .container {max-width: inherit !important;}
-                            .tags{display: block !important;}
-                            .tag.hobby{display: block;float: right;color: #fff;line-height: 2em;}
-                        `);
-                $pages4[0].parentElement.id = "waterfall";
-                w = new thirdparty.waterfall({
-                    next: '.pagination .pagination-next',
-                    item: JAVDB_ITEM_SELECTOR,
-                    cont: '#waterfall',
-                    pagi: '.pagination',
                 });
             }
 
@@ -4023,137 +3143,6 @@
                 }
             });
 
-            w.setFourthCallback((elems) => { // todo 20190404
-                if (document.title.search(/OneJAV/) > 0 && elems) {
-                    // 增加对应所有番号的Javlib的跳转链接,
-                    for (let index = 0; index < elems.length; index++) {
-                        let aEle = $(elems[index]).find("h5.title.is-4.is-spaced a")[0];
-                        let avid = $(aEle).text().replace(/[ ]/g, "").replace(/[\r\n]/g, "") //去掉空格//去掉回车换行
-                        let avcd = avid;
-                        if (!(/(-)/g).test(avid)) {
-                            avcd = Common.getAvCode(avid);
-                        }
-                        //debugger;
-                        //修改样式
-                        $(aEle.parentElement.parentElement).attr("style", "flex-direction: column;");
-                        if (!(/^FC2(-)/g).test(avid)) {
-                            // Javlib的跳转链接
-                            $(aEle.parentElement).append(`<a style='color:red;' href='https://${GM_getValue('javlib_url')}/cn/vl_searchbyid.php?keyword=` +
-                                avcd + "&" + avid + "' target='_blank' title='点击到Javlib看看'>&nbsp;&nbsp;Javlib</a>");
-                        }
-                        // 番号预览大图
-                        Common.addAvImg(avcd, ($img) => {
-                            let divEle = $(elems[index]).find("div.column.is-5")[0];
-                            if (divEle) {
-                                $(divEle).append($img);
-                            }
-                        }, false);
-                    }
-                }
-
-                if (((/(JavBus|AVMOO|AVSOX)/g).test(document.title) || $("footer:contains('JavBus')").length) && elems) {
-                    if (location.pathname.search('/searchstar|/actresses|/&mdl=favor&sort=4') < 0) { //排除actresses页面
-                        // 处理列表文字内容排版
-                        for (let i = 0; i < elems.length; i++) {
-                            //$(elems[i]).css("height","385px");
-                            if ($(elems[i]).find("div.avatar-box").length > 0) continue;
-                            let spanEle = $(elems[i]).find("div.photo-info span")[0];
-                            let t1 = $(spanEle).html().substr($(spanEle).html().indexOf("<br>") + 4);
-                            let t2 = $(spanEle).html().substr(0, $(spanEle).html().indexOf("<br>"));
-                            $(spanEle).html(t1 + "<br>" + t2);
-                            // 已阅番号标色
-                            if (Common.browseJavidHasCache($(elems[i]).find(".photo-info>span>date:eq(0)").text())) {
-                                $(elems[i]).find(".movie-box").css("background-color", "#ffe7d3");
-                            }
-                            // 给列表中的影片添加鼠标点击事件
-                            $("a", $(elems[i])).first().mousedown((event) => {
-                                // 判断鼠标左键或中间才执行
-                                if (event.button < 2) {
-                                    // 设置点击后填充新的背景色peachpuff
-                                    $(elems[i]).find(".movie-box").css("background-color", "#ffe7d3");
-                                }
-                            });
-                        }
-                    }
-                }
-
-                // javdb列表内容排版处理
-                if ((/(JavDB)/g).test(document.title) && elems) {
-                    elems.toArray().forEach(e => {
-                        //移除新种标签
-                        $(e).find(".tags.has-addons span:not(.tag.is-success,.tag.is-warning)").remove();
-                        if ($(e).find(".tag.is-warning").length) {
-                            $(e).find(".tag.is-warning").text("含中字");
-                        }
-                        let $div = $(e).find(".tags.has-addons").eq(0);
-                        let avid = $(e).find(".video-title strong").text();
-
-                        if (!$div.children().length) {
-                            $div.append(`<span class="tag is-success" style="background-color:#fff;">.</span>`);
-                        }
-                        if (!$("#waterfall").hasClass("v cols-4 vcols-8")) {
-                            $div.append(`
-                                        <a title="可忽略" href="https://${GM_getValue('avsox_url')}/cn/search/${avid}" target="_blank">
-                                            <span class="tag hobby" style="margin-right: 5px;background-color:#bf9be6;display:none;">avsox</span>
-                                        </a>
-                                        <a title="无码 JAV资源站" href="https://${GM_getValue('javbus_url')}/${avid}" target="_blank">               
-                                            <span class="tag hobby" style="margin-right: 5px;background-color:#febe00;">JavBus</span>
-                                        </a>
-                                        <a title="有码 JAV资源站" href="https://${GM_getValue('javlib_url')}/cn/vl_searchbyid.php?keyword=${avid}" target="_blank">
-                                            <span class="tag hobby" style="margin-right: 0px;background-color:#f908bb;">JavLib</span>    
-                                        </a>
-                                        <a title="FC2 JAV资源站" href="${Common.getOneJavSearchUrl(avid)}" target="_blank">            
-                                            <span class="tag hobby" style="margin-right: 3px;background-color:#00d1b2;">OneJav</span>
-                                        </a>  
-                                    `);
-                            let $a = $(`
-                                        <a title="素人 JAV资源站" href="javascript:void(0);">
-                                            <span class="tag hobby" style="margin-right: 0px;background-color:#418fa7;">Jav321</span>
-                                        </a>
-                                    `);
-                            $div.append(Common.jav321LinkMousedown($a, avid));
-
-                            let $b = $(`
-                                        <a title="综合 JAV资源站" href="javascript:void(0);">
-                                            <span class="tag hobby" style="margin-right: 0px;background-color:#ad1d18;">JavStore</span>
-                                        </a>
-                                    `);
-                            $div.append(Common.javstoreLinkMousedown($b, avid));
-
-                            // 提取评分数、评分人数
-                            $(e).attr("score", $(e).find('.score>span').text().match(/-?(?:\d+(?:\.\d*)?|\.\d+)/g)[0]);
-                            $(e).attr("usernum", $(e).find('.score>span').text().match(/-?(?:\d+(?:\.\d*)?|\.\d+)/g)[1]);
-                            // 已阅番号标色
-                            if (Common.browseJavidHasCache(avid)) $(e).find(".video-title,.score").css("background-color", "#ffe7d3");
-                        }
-                    });
-                }
-
-            });
-
-            if ((/(JavBus|AVMOO|AVSOX)/g).test(document.title) || $("footer:contains('JavBus')").length) {
-                // javbus.com、avmo.pw、avso.pw 样式
-                GM_addStyle(`
-                    #waterfall_h {height: initial !important;width: initial !important;flex-direction: row;flex-wrap: wrap;margin: 5px 15px !important;}
-                    #waterfall_h .item {position: relative !important;top: initial !important;left: initial !important;float: left;}
-                    #waterfall_h .movie-box img {position: absolute; top: -200px; bottom: -200px; left: -200px; right: -200px; margin: auto;}
-                    #waterfall_h .movie-box .photo-frame {position: relative;} #waterfall_h .avatar-box .photo-info p {margin: 0 0 2px;}
-                    #waterfall_h .avatar-box .photo-info {line-height: 15px; padding: 6px;height: 220px;}
-                    #waterfall_h .avatar-box .photo-frame {margin: 10px;text-align: center;}
-                    #waterfall_h .avatar-box.text-center {height: 195px;}//actresses页面
-                `);
-
-                if ($('#waterfall').length == 0 && location.pathname.search(/search/) > 0 &&
-                    location.pathname.search(/uncensored/) < 1) {
-                    window.location.href = $('li[role="presentation"]:eq(1) a').attr("href");
-                }
-
-                if (location.pathname.includes('/uncensored') || location.hostname.includes('javbus.org') || (/(AVSOX)/g).test(document.title)) {
-                    GM_addStyle(`#waterfall_h .movie-box {width: 354px;} #waterfall_h .movie-box .photo-info {height: 105px;}`);
-                } else {
-                    GM_addStyle(`#waterfall_h .movie-box {width: 167px;} #waterfall_h .movie-box .photo-info {height: 145px;}`);
-                }
-            }
         },
         // 瀑布流脚本
         waterfall: (() => {
@@ -4234,13 +3223,6 @@
                                     link.target = "_blank";
                                 }
                             }
-                            // javdb列表 bug：一直有最后一页 console.log(`1 ${url}`);console.log(`2 ${nextURL}`);
-                            if ($(JAVDB_ITEM_SELECTOR).length && (this._count !== 0) && url === nextURL) {
-                                if ($(`#waterfall>div>a[href="${$(elems[0]).find('a.box')[0].attr('href')}"]`).length > 0) {
-                                    nextURL = undefined;
-                                    elems = [];
-                                }
-                            }
                         } else {
                             nextURL = $doc.url;
                         }
@@ -4285,7 +3267,6 @@
                         this._count += 1;
                         // hobby mod script
                         this._3func(elems);
-                        this._4func(elems);
                     });
                 }
                 return nextpage.done;
@@ -4344,9 +3325,6 @@
             waterfall.prototype.setJavlibCallback = function (f) {
                 this._3func = f;
             };
-            waterfall.prototype.setFourthCallback = function (f) {
-                this._4func = f;
-            };
             return waterfall;
         })(),
         // 挊
@@ -4362,30 +3340,6 @@
             },
             main: {
                 //av信息查询类
-                //avsox|avmoo
-                jav: {
-                    type: 0,
-                    re: /.*movie.*/,
-                    vid: () => {
-                        return $('.header_hobby')[0].nextElementSibling.getAttribute("avid");
-                    },
-                    proc: (main) => {
-                        var divE = $("div[class='col-md-3 info']")[0];
-                        $(divE).after(main.cur_tab);
-                    }
-                },
-                javbus: {
-                    type: 0,
-                    re: /(jav|bus|dmm|see|cdn|fan){2}\./g,
-                    vid: () => {
-                        var a = $('.header_hobby')[0].nextElementSibling;
-                        return a ? a.getAttribute("avid") : '';
-                    },
-                    proc: (main) => {
-                        var divE = $("div[class='col-md-3 info']")[0];
-                        $(divE).after(main.cur_tab);
-                    }
-                },
                 javlibrary: {
                     type: 0,
                     // 兼容旧格式 ?v=javxxxx 与新格式 /javxxxx.html
@@ -4424,24 +3378,6 @@
                         $('#rightcolumn').attr("style", "margin: 0px 0px 0px 0px;width: 100%;padding: initial;");
                         $(tdE.parentElement).append('<td id="hobby" style="vertical-align: top;"></td>');
                         $('#hobby').append(main.cur_tab);
-                    }
-                },
-                javstore: {
-                    type: 0,
-                    re: /.*javstore.*/,
-                    vid: () => {
-                        if (GM_getValue(document.URL, false)) {
-                            let avid = GM_getValue(document.URL);
-                            GM_deleteValue(document.URL);
-                            $('.boxoleft .box_left_news.news_2n').attr("avid", avid);
-                            return avid;
-                        } else {
-                            let $ele = $('.boxoleft .box_left_news.news_2n').attr("avid", $('.name').text().match(/[a-z|A-Z|0-9| _-]+/)[0].trim());
-                            return $ele.attr('avid');
-                        }
-                    },
-                    proc: (main) => {
-                        $('.boxoleft .box_left_news.news_2n').append(main.cur_tab);
                     }
                 },
             },
@@ -4997,28 +3933,18 @@
 			.tm-text {width: 150px;height: 16px;}
 		`);
 
-        Jav.javStoreScript();
         // 判断是否指定页面
-        if ((/(JAVLibrary|JavBus|AVMOO|AVSOX)/g).test(document.title) || $("footer:contains('JavBus')").length) {
-            Common.addAvImgCSS();
+        if ((/(JAVLibrary)/g).test(document.title)) {
             GM_addStyle(`
                 .container {width: 100%;float: left;}
                 .col-md-3 {float: left;max-width: 260px;}
                 .col-md-9 {width: inherit;}
                 .hobby-a {color: red; font: bold 12px monospace;}   /*javlib*/
-                .footer {padding: 20px 0;background: #1d1a18;float: left;} /*javbus*/
                 #nong-table-new {margin: initial !important;important;color: #666 !important;font-size: 13px;text-align: center;background-color: #F2F2F2;float: left;}
-                .header_hobby {font-weight: bold;text-align: right;width: 75px;} /*javbus*/
+                .header_hobby {font-weight: bold;text-align: right;width: 75px;}
             `);
             Jav.javlibaryScript();
-            Jav.javBusScript();
         }
-
-        Jav.oneJavScript();
-        Jav.jav321Script();
-        Jav.javDBScript();
-        Jav.quarkScript();
-        thirdparty.login115Run();
     }
     mainRun();
 })();
