@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV老司机（JavLibrary版）
 // @namespace    https://github.com/LRTFK/javOldDriver
-// @version      2026.12.19.12
+// @version      2026.12.19.13
 // @supportURL   https://github.com/LRTFK/javOldDriver/issues
 // @source       https://github.com/LRTFK/javOldDriver
 // @updateURL    https://raw.githubusercontent.com/LRTFK/javOldDriver/feature/javlibrary-fork/JavOldDriver-JavLibrary.user.js
@@ -23,7 +23,6 @@
 
 // @run-at       document-idle
 // @grant        GM_xmlhttpRequest
-// @grant        GM_download
 // @grant        GM_addStyle
 // @grant        GM_getValue
 // @grant        GM_setValue
@@ -53,6 +52,7 @@
 // 已知问题：javlib加了Cloudflare防御，目前更新版本利用新网址列表功能已经复活8成以上，代价是2秒左右刷新一个列表的番号。目前只能这样了。
 //          如有更优方案，可留言反馈。另外blogjav站已经能访问了，但新番号基本无预览图了，就做一个备用预览大图源吧。
 
+// 2026.12.19.13 预览视频改回 GM_xmlhttpRequest 整包下载并新增「预览视频」按钮（当前窗口浮层播放/新窗口预览）。
 // 2026.12.19.12 预览视频下载改用 GM_download，由浏览器下载管理器流式落盘并自定义文件名。
 // 2026.12.19.11 预览视频获取增加请求重试与番号搜索兜底，修复部分作品（如 SOD）提示未找到的问题。
 // 2026.12.19.10 预览视频下载改为直接新标签打开 FANZA 直链，由浏览器接管播放/下载。
@@ -2583,6 +2583,26 @@
                             background: rgba(255,255,255,.9); color: #222; font-size: 18px; line-height: 1;
                         }
                         #jav-preview-tools button:hover { background: #fff; }
+                        #jav-preview-video-overlay {
+                            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+                            z-index: 100002; background: rgba(0,0,0,.88);
+                            display: none; align-items: center; justify-content: center;
+                        }
+                        #jav-preview-video-overlay.open { display: flex; }
+                        #jav-preview-video-player {
+                            max-width: 92vw; max-height: 88vh; width: auto; height: auto;
+                            background: #000; outline: none;
+                        }
+                        #jav-preview-video-tools {
+                            position: fixed; top: 16px; right: 16px; z-index: 100003;
+                            display: flex; gap: 8px;
+                        }
+                        #jav-preview-video-tools button {
+                            height: 36px; padding: 0 12px;
+                            border: 0; border-radius: 18px; cursor: pointer;
+                            background: rgba(255,255,255,.9); color: #222; font-size: 14px; line-height: 1;
+                        }
+                        #jav-preview-video-tools button:hover { background: #fff; }
                     `);
                     let $previewOverlay = $('#jav-preview-overlay');
                     if (!$previewOverlay.length) {
@@ -2596,6 +2616,57 @@
                             '</div></div>'
                         ).appendTo(document.body);
                     }
+                    let $previewVideoOverlay = $('#jav-preview-video-overlay');
+                    if (!$previewVideoOverlay.length) {
+                        $previewVideoOverlay = $(
+                            '<div id="jav-preview-video-overlay">' +
+                            '<video id="jav-preview-video-player" controls playsinline preload="metadata"></video>' +
+                            '<div id="jav-preview-video-tools">' +
+                            '<button type="button" data-op="window" title="在新窗口预览">新窗口预览</button>' +
+                            '<button type="button" data-op="close" title="关闭">关闭</button>' +
+                            '</div></div>'
+                        ).appendTo(document.body);
+                    }
+                    let previewVideoPlayer = $previewVideoOverlay.find('video')[0];
+                    function openVideoPreview(videoUrl) {
+                        if (!videoUrl) return;
+                        $previewVideoOverlay.data('url', videoUrl);
+                        previewVideoPlayer.src = videoUrl;
+                        $previewVideoOverlay.addClass('open');
+                        let playPromise = previewVideoPlayer.play();
+                        if (playPromise && playPromise.catch) playPromise.catch(() => { });
+                    }
+                    function closeVideoPreview() {
+                        $previewVideoOverlay.removeClass('open');
+                        try { previewVideoPlayer.pause(); } catch (e) { }
+                        previewVideoPlayer.removeAttribute('src');
+                        try { previewVideoPlayer.load(); } catch (e) { }
+                    }
+                    $previewVideoOverlay.off('click.javPreviewVideo').on('click.javPreviewVideo', function (e) {
+                        if (e.target === this) closeVideoPreview();
+                    });
+                    $previewVideoOverlay.off('click.javPreviewVideoTools').on('click.javPreviewVideoTools', '#jav-preview-video-tools button', function (e) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        let op = $(this).data('op');
+                        if (op === 'window') {
+                            let url = $previewVideoOverlay.data('url');
+                            if (url) {
+                                let link = document.createElement('a');
+                                link.href = url;
+                                link.target = '_blank';
+                                link.rel = 'noopener';
+                                link.style.display = 'none';
+                                document.body.appendChild(link);
+                                link.click();
+                                setTimeout(() => {
+                                    if (link.parentNode) link.parentNode.removeChild(link);
+                                }, 1000);
+                            }
+                        } else {
+                            closeVideoPreview();
+                        }
+                    });
                     let previewOverlayImg = $previewOverlay.find('img')[0];
                     let previewOffsetX = 0, previewOffsetY = 0;
                     let previewScale = 1;
@@ -2776,7 +2847,12 @@
                         if (!moved) closePreview(); // 单击大图关闭
                     }
                     document.addEventListener('keydown', function (e) {
-                        if (e.key === 'Escape' && $previewOverlay.hasClass('open')) closePreview();
+                        if (e.key !== 'Escape') return;
+                        if ($previewVideoOverlay.hasClass('open')) {
+                            closeVideoPreview();
+                        } else if ($previewOverlay.hasClass('open')) {
+                            closePreview();
+                        }
                     });
                     let imgs = $('.previewthumbs>img').clone();
                     $('.previewthumbs>img').remove();
@@ -2874,13 +2950,14 @@
                                     <span class="genre"><a href="https://blogjav.net/?s=${Common.getBlogJavSearchVal(AVID)}" target="_blank">blogjav</a></span>
                                     <span class="genre"><a href="https://${MMTV_DOMAIN}/zh/censored_search/all/${AVID}/1.html" target="_blank" title="需解封印" >7mmtv</a></span>
                                     <span class="genre"><a href="https://supjav.com/zh/?s=${Common.getAvCode(AVID)}+${AVID}" target="_blank" title="需解封印">supjav</a></span>
-                                    <span class="genre"><a href="#" id="jav-preview-video-download">预览视频下载</a></span>
+                                    <span class="genre"><a href="#" id="jav-preview-video-play" class="jav-preview-video-link">预览视频</a></span>
+                                    <span class="genre"><a href="#" id="jav-preview-video-download" class="jav-preview-video-link">预览视频下载</a></span>
                                 </td>
                             </tr></tbody></table>
                         </div>
                     `);
 
-                    // 预览视频下载（FANZA 预告片直链，交给 GM_download 流式下载）
+                    // 预览视频：当前窗口浮层预览 + 下载（FANZA 预告片直链）
                     let previewVideoPromise = null;
                     let loadPreviewVideo = function () {
                         if (!previewVideoPromise) {
@@ -2891,9 +2968,9 @@
                         }
                         return previewVideoPromise;
                     };
-                    $('#jav-preview-video-download').off('mouseenter.javPreviewVideo focus.javPreviewVideo')
+                    $('.jav-preview-video-link').off('mouseenter.javPreviewVideo focus.javPreviewVideo')
                         .on('mouseenter.javPreviewVideo focus.javPreviewVideo', loadPreviewVideo);
-                    $('#jav-preview-video-download').off('click.javPreviewVideo').on('click.javPreviewVideo', function (e) {
+                    $('#jav-preview-video-play').off('click.javPreviewVideoPlay').on('click.javPreviewVideoPlay', function (e) {
                         e.preventDefault();
                         let btn = this;
                         if (btn.getAttribute('data-loading') === '1') return;
@@ -2908,36 +2985,70 @@
                             restore();
                             if (!info) {
                                 console.log('未找到预览视频：' + previewDmmId);
-                                Common.notifiy('预览视频下载', '未找到该番号的预览视频', icon);
+                                Common.notifiy('预览视频', '未找到该番号的预览视频', icon);
                                 return;
                             }
-                            let filename = (Common.getAvCode(AVID) || info.dmmId || 'preview').replace(/[\\/:*?"<>|]/g, '_') + '_preview.mp4';
-                            if (typeof GM_download !== 'function') {
-                                console.log('GM_download 不可用，改用新标签打开：' + info.url);
-                                window.open(info.url, '_blank', 'noopener');
-                                return;
-                            }
-                            console.log('GM_download 开始下载：' + filename + ' <- ' + info.url);
-                            Common.notifiy('预览视频下载', '已开始下载：' + filename, icon);
-                            GM_download({
-                                url: info.url,
-                                name: filename,
-                                saveAs: false,
-                                onload: () => {
-                                    console.log('预览视频下载完成：' + filename);
-                                },
-                                onerror: err => {
-                                    console.log('预览视频下载失败：' + info.url, err);
-                                    Common.notifiy('预览视频下载失败', '请检查网络或代理后重试', icon);
-                                },
-                                ontimeout: () => {
-                                    console.log('预览视频下载超时：' + info.url);
-                                    Common.notifiy('预览视频下载失败', '下载超时，请重试', icon);
-                                }
-                            });
+                            console.log('预览视频地址：' + info.url);
+                            openVideoPreview(info.url);
                         }).catch(err => {
                             restore();
                             console.log('预览视频获取异常：', err);
+                            Common.notifiy('预览视频', '请稍后重试', icon);
+                        });
+                    });
+                    $('#jav-preview-video-download').off('click.javPreviewVideo').on('click.javPreviewVideo', function (e) {
+                        e.preventDefault();
+                        let btn = this;
+                        if (btn.getAttribute('data-loading') === '1') return;
+                        btn.setAttribute('data-loading', '1');
+                        let oldText = btn.textContent;
+                        btn.textContent = '获取中…';
+                        let restore = function () {
+                            btn.removeAttribute('data-loading');
+                            btn.textContent = oldText;
+                        };
+                        loadPreviewVideo().then(info => {
+                            if (!info) {
+                                restore();
+                                console.log('未找到预览视频：' + previewDmmId);
+                                Common.notifiy('预览视频下载', '未找到该番号的预览视频', icon);
+                                return;
+                            }
+                            btn.textContent = '下载中…';
+                            return Common.requestBytes(info.url, 'https://video.dmm.co.jp/', 300000, 'video/mp4').then(res => {
+                                restore();
+                                if (!res.loadstuts || !res.bytes || !res.bytes.length) {
+                                    console.log('预览视频下载失败：' + info.url);
+                                    Common.notifiy('预览视频下载失败', '请检查网络或代理后重试', icon);
+                                    return;
+                                }
+                                let headerMime = '';
+                                let m = (res.responseHeaders || '').match(/content-type:\s*([^\r\n;]+)/i);
+                                if (m) headerMime = m[1].trim().toLowerCase();
+                                if (headerMime.indexOf('text/html') === 0) {
+                                    console.log('预览视频下载失败，返回内容不是视频：' + info.url);
+                                    Common.notifiy('预览视频下载失败', '返回内容不是有效视频', icon);
+                                    return;
+                                }
+                                let filename = (Common.getAvCode(AVID) || info.dmmId || 'preview').replace(/[\\/:*?"<>|]/g, '_') + '_preview.mp4';
+                                let blob = new Blob([res.bytes], { type: 'video/mp4' });
+                                let objectUrl = URL.createObjectURL(blob);
+                                let link = document.createElement('a');
+                                link.href = objectUrl;
+                                link.download = filename;
+                                link.rel = 'noopener';
+                                link.style.display = 'none';
+                                document.body.appendChild(link);
+                                link.click();
+                                setTimeout(() => {
+                                    URL.revokeObjectURL(objectUrl);
+                                    if (link.parentNode) link.parentNode.removeChild(link);
+                                }, 1000);
+                                Common.notifiy('预览视频下载', filename, icon);
+                            });
+                        }).catch(err => {
+                            restore();
+                            console.log('预览视频下载异常：', err);
                             Common.notifiy('预览视频下载失败', '请稍后重试', icon);
                         });
                     });
