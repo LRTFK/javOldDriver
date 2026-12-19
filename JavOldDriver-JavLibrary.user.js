@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV老司机（JavLibrary版）
 // @namespace    https://github.com/LRTFK/javOldDriver
-// @version      2026.12.19.4
+// @version      2026.12.19.5
 // @supportURL   https://github.com/LRTFK/javOldDriver/issues
 // @source       https://github.com/LRTFK/javOldDriver
 // @updateURL    https://raw.githubusercontent.com/LRTFK/javOldDriver/feature/javlibrary-fork/JavOldDriver-JavLibrary.user.js
@@ -54,6 +54,7 @@
 // 已知问题：javlib加了Cloudflare防御，目前更新版本利用新网址列表功能已经复活8成以上，代价是2秒左右刷新一个列表的番号。目前只能这样了。
 //          如有更优方案，可留言反馈。另外blogjav站已经能访问了，但新番号基本无预览图了，就做一个备用预览大图源吧。
 
+// 2026.12.19.5 样张浮层下载改为按源文件扩展名请求原始格式并保留源文件名，避免被服务端转成 WebP。
 // 2026.12.19.4 blogjav 在线预览改为固定拼接站内搜索 URL 直接新标签打开，不再异步改写链接地址。
 // 2026.12.19.3 JavStore 跳转改为直接拼接搜索 URL 新标签打开，与其他站点保持一致。
 // 2026.12.19.2 详情页「字幕下载」入口调整到「在线预览」下方。
@@ -565,9 +566,10 @@
          * @param {string} url 请求地址
          * @param {string} referrerStr
          * @param {number} timeoutInt 超时毫秒数
+         * @param {string} acceptType Accept 请求头，默认 *\/*
          * @returns {Promise}
          */
-        static requestBytes(url, referrerStr, timeoutInt) {
+        static requestBytes(url, referrerStr, timeoutInt, acceptType) {
             return new Promise((resolve) => {
                 console.log(`发起二进制请求：${url}`);
                 GM_xmlhttpRequest({
@@ -575,7 +577,7 @@
                     method: 'GET',
                     headers: {
                         "Cache-Control": "no-cache",
-                        "Accept": "*/*",
+                        "Accept": acceptType || "*/*",
                         referrer: referrerStr
                     },
                     responseType: 'arraybuffer',
@@ -2521,18 +2523,36 @@
                         }
                         return headerMime && headerMime.indexOf('image/') === 0 ? headerMime : '';
                     }
+                    function previewSourceExt(src) {
+                        let clean = src.split('#')[0].split('?')[0];
+                        let base = clean.substring(clean.lastIndexOf('/') + 1);
+                        let m = base.match(/\.(jpe?g|png|gif|webp|avif|bmp)$/i);
+                        return m ? m[0] : '';
+                    }
+                    function previewAcceptType(src) {
+                        let ext = previewSourceExt(src).toLowerCase();
+                        if (ext === '.jpg' || ext === '.jpeg') return 'image/jpeg';
+                        if (ext === '.png') return 'image/png';
+                        if (ext === '.gif') return 'image/gif';
+                        if (ext === '.webp') return 'image/webp';
+                        if (ext === '.avif') return 'image/avif';
+                        if (ext === '.bmp') return 'image/bmp';
+                        return 'image/jpeg,image/png,image/gif';
+                    }
                     function previewDownloadName(src, mime) {
                         let clean = src.split('#')[0].split('?')[0];
                         let base = clean.substring(clean.lastIndexOf('/') + 1);
                         try { base = decodeURIComponent(base); } catch (e) { }
                         base = base.replace(/[\\/:*?"<>|\r\n\t]/g, '_').replace(/^\.+/, '');
-                        let stem = base.replace(/\.[a-z0-9]{2,5}$/i, '') || Common.getAvCode(AVID);
                         let extMap = {
                             'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp',
                             'image/gif': '.gif', 'image/avif': '.avif', 'image/bmp': '.bmp'
                         };
-                        let origExt = (base.match(/\.[a-z0-9]{2,5}$/i) || [''])[0].toLowerCase();
-                        return stem + (extMap[mime] || origExt || '.jpg');
+                        let origMatch = base.match(/\.(jpe?g|png|gif|webp|avif|bmp)$/i);
+                        let origExt = origMatch ? origMatch[0] : '';
+                        let stem = (origExt ? base.slice(0, -origExt.length) : base.replace(/\.[a-z0-9]{2,5}$/i, ''))
+                            || Common.getAvCode(AVID);
+                        return stem + (origExt || extMap[mime] || '.jpg');
                     }
                     function downloadPreviewImage(btn) {
                         let src = previewOverlayImg.getAttribute('src');
@@ -2544,7 +2564,7 @@
                             btn.disabled = false;
                             btn.textContent = oldText;
                         };
-                        Common.requestBytes(src, "", 30000).then(res => {
+                        Common.requestBytes(src, "", 30000, previewAcceptType(src)).then(res => {
                             restore();
                             if (!res.loadstuts || !res.bytes || !res.bytes.length) {
                                 console.log('图片下载失败：' + src);

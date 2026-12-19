@@ -4,7 +4,7 @@
 
 ## 项目概述
 
-`JavOldDriver-JavLibrary.user.js` 是一个单文件 Tampermonkey（油猴）用户脚本，名称「JAV老司机（JavLibrary版）」，版本 `2026.12.19.4`（日期版本），作者 Hobby，仓库 fork 自 `hobbyfang/javOldDriver`（本仓库 `origin` 为 `LRTFK/javOldDriver`，`upstream` 为原仓库）。脚本使用独立的 `@name`/`@namespace`、更新地址与存储空间（IndexedDB `javlibrary_v3`、GM 键统一 `javlib_` 前缀），可与原版脚本并存且互不覆盖，后续独立维护更新。当前版本**仅支持 JavLibrary 站点**，在 JavLibrary 详情页、列表页、个人图书馆页面注入增强功能：页面重排、无限滚动（瀑布流）、样张放大浮层与 blogjav 封面、磁力链接搜索与 115 离线下载、已阅记录与个人图书馆同步、DMM/JavDB 评分、字幕搜索与下载等。
+`JavOldDriver-JavLibrary.user.js` 是一个单文件 Tampermonkey（油猴）用户脚本，名称「JAV老司机（JavLibrary版）」，版本 `2026.12.19.5`（日期版本），作者 Hobby，仓库 fork 自 `hobbyfang/javOldDriver`（本仓库 `origin` 为 `LRTFK/javOldDriver`，`upstream` 为原仓库）。脚本使用独立的 `@name`/`@namespace`、更新地址与存储空间（IndexedDB `javlibrary_v3`、GM 键统一 `javlib_` 前缀），可与原版脚本并存且互不覆盖，后续独立维护更新。当前版本**仅支持 JavLibrary 站点**，在 JavLibrary 详情页、列表页、个人图书馆页面注入增强功能：页面重排、无限滚动（瀑布流）、样张放大浮层与 blogjav 封面、磁力链接搜索与 115 离线下载、已阅记录与个人图书馆同步、DMM/JavDB 评分、字幕搜索与下载等。
 
 - 无构建步骤、无依赖安装：单个 `.user.js` 文件即产物，直接安装/更新即可生效
 - 第三方运行时依赖通过 `@require` 从 CDN 加载：jQuery 2.2.4、Lovefield 2.1.12（IndexedDB ORM）、SweetAlert2 9.17.2
