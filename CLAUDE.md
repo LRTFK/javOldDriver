@@ -4,7 +4,7 @@
 
 ## 项目概述
 
-`JavOldDriver-JavLibrary.user.js` 是一个单文件 Tampermonkey（油猴）用户脚本，名称「JAV老司机（JavLibrary版）」，版本 `2026.12.19.5`（日期版本），作者 Hobby，仓库 fork 自 `hobbyfang/javOldDriver`（本仓库 `origin` 为 `LRTFK/javOldDriver`，`upstream` 为原仓库）。脚本使用独立的 `@name`/`@namespace`、更新地址与存储空间（IndexedDB `javlibrary_v3`、GM 键统一 `javlib_` 前缀），可与原版脚本并存且互不覆盖，后续独立维护更新。当前版本**仅支持 JavLibrary 站点**，在 JavLibrary 详情页、列表页、个人图书馆页面注入增强功能：页面重排、无限滚动（瀑布流）、样张放大浮层与 blogjav 封面、磁力链接搜索与 115 离线下载、已阅记录与个人图书馆同步、DMM/JavDB 评分、字幕搜索与下载等。
+`JavOldDriver-JavLibrary.user.js` 是一个单文件 Tampermonkey（油猴）用户脚本，名称「JAV老司机（JavLibrary版）」，版本 `2026.12.19.6`（日期版本），作者 Hobby，仓库 fork 自 `hobbyfang/javOldDriver`（本仓库 `origin` 为 `LRTFK/javOldDriver`，`upstream` 为原仓库）。脚本使用独立的 `@name`/`@namespace`、更新地址与存储空间（IndexedDB `javlibrary_v3`、GM 键统一 `javlib_` 前缀），可与原版脚本并存且互不覆盖，后续独立维护更新。当前版本**仅支持 JavLibrary 站点**，在 JavLibrary 详情页、列表页、个人图书馆页面注入增强功能：页面重排、无限滚动（瀑布流）、样张放大浮层与 blogjav 封面、磁力链接搜索与 115 离线下载、已阅记录与个人图书馆同步、DMM/JavDB 评分、字幕搜索与下载等。
 
 - 无构建步骤、无依赖安装：单个 `.user.js` 文件即产物，直接安装/更新即可生效
 - 第三方运行时依赖通过 `@require` 从 CDN 加载：jQuery 2.2.4、Lovefield 2.1.12（IndexedDB ORM）、SweetAlert2 9.17.2
@@ -30,7 +30,7 @@
 
 - 常量与全局状态
   - `PREFERRED_MAGNET_PATTERNS`：磁链版本偏好顺序（`[H265 1080p]` > `[MP4/720p]` > `+++ [FHD]` > `[HD 720p]` > `[FHDC]`），`rankByPreferredMagnetOrder()` 负责稳定排序
-  - 默认域名常量：`BTSOW_DOMAIN`、`JAVDB_DOMAIN`、`TORRENTKITTY_DOMAIN`、`MMTV_DOMAIN`、`JAVLIB_DOMAIN`（`r86m.com`，Cloudflare 规避拉取列表与详情信息用）
+  - 默认域名常量：`BTSOW_DOMAIN`、`JAVDB_DOMAIN`、`TORRENTKITTY_DOMAIN`、`MMTV_DOMAIN`
   - 字幕相关常量：迅雷字幕 API、subtitlecat、简繁字对表
 - `Common` 类：配置初始化与设置弹窗、版本比较、GM 请求封装（`request`/`requestBytes`/`requestGM_XHR`）、番号规范化 `getAvCode`、javlib index_cd 解析 `getJavlibIndexCd`、DMM/JavDB 评分抓取、blogjav 封面/预览图获取、已阅缓存、Lovefield schema（`javlibrary_v3` 库 `MyMovie` 表）
 - `Subtitle` 类：字幕搜索下载面板（迅雷字幕库 + subtitlecat），简繁识别、格式检测、候选排序、下载保存
@@ -51,8 +51,6 @@
 
 - `*://*javlibrary.com/*`
 - `*://*javlib.com/*`
-- `*://*o83h.com/*`
-- `*://*r86m.com/*`
 
 ## JavLibrary 功能说明
 
@@ -70,7 +68,7 @@
 ### 列表页
 - 针对 `bestrated` 等列表 URL 注入筛选链接：只看当前月份/近两个月、不看我阅览过（上个月/全部）；对 `vl_newrelease`/`vl_update`/`vl_genre`/`vl_mostwanted` 注入「只看 7/8/9 分以上」
 - 注入瀑布流开关、「按【VR】+评分排序」、「按时间排序」按钮
-- 每个列表项（`vid_<index_cd>`）先查 Lovefield：已阅则标色（`filterMyBrowse` 模式下删除项）；库里有 `is_sync` 记录时直接用已有演员/日期/评分渲染，否则（或仅 GM 缓存）入队请求 `https://r86m.com/ja/?v=<index_cd>`，解析 `#video_cast .text .star a`、`#video_date .text`、`#video_review .text .score`，每项间隔 800ms 规避 Cloudflare，必要时 `syncMovie` 写回数据库
+- 每个列表项（`vid_<index_cd>`）先查 Lovefield：已阅则标色（`filterMyBrowse` 模式下删除项）；库里有 `is_sync` 记录时直接用已有演员/日期/评分渲染，否则（或仅 GM 缓存）入队请求 `https://<当前域名>/ja/?v=<index_cd>`，解析 `#video_cast .text .star a`、`#video_date .text`、`#video_review .text .score`，每项间隔 800ms 规避 Cloudflare，必要时 `syncMovie` 写回数据库
 - 列表项扩展信息显示红色日期和评分（评分加随机小数避免 10 分整值）；近两个月内容在 bestrated 页加浅黄背景，VR 标题黑底白字
 
 ### 个人图书馆同步

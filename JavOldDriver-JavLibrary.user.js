@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV老司机（JavLibrary版）
 // @namespace    https://github.com/LRTFK/javOldDriver
-// @version      2026.12.19.5
+// @version      2026.12.19.6
 // @supportURL   https://github.com/LRTFK/javOldDriver/issues
 // @source       https://github.com/LRTFK/javOldDriver
 // @updateURL    https://raw.githubusercontent.com/LRTFK/javOldDriver/feature/javlibrary-fork/JavOldDriver-JavLibrary.user.js
@@ -20,8 +20,6 @@
 // javlib主要有码jav资源、排行榜、点评，最新地址在github.com/javlibcom
 // @include      *://*javlibrary.com/*
 // @include      *://*javlib.com/*
-// @include      *://*o83h.com/*
-// @include      *://*r86m.com/*
 
 // @run-at       document-idle
 // @grant        GM_xmlhttpRequest
@@ -54,6 +52,7 @@
 // 已知问题：javlib加了Cloudflare防御，目前更新版本利用新网址列表功能已经复活8成以上，代价是2秒左右刷新一个列表的番号。目前只能这样了。
 //          如有更优方案，可留言反馈。另外blogjav站已经能访问了，但新番号基本无预览图了，就做一个备用预览大图源吧。
 
+// 2026.12.19.6 移除已失效的 o83h.com、r86m.com 域名匹配，列表详情补全改用当前访问域名。
 // 2026.12.19.5 样张浮层下载改为按源文件扩展名请求原始格式并保留源文件名，避免被服务端转成 WebP。
 // 2026.12.19.4 blogjav 在线预览改为固定拼接站内搜索 URL 直接新标签打开，不再异步改写链接地址。
 // 2026.12.19.3 JavStore 跳转改为直接拼接搜索 URL 新标签打开，与其他站点保持一致。
@@ -143,7 +142,6 @@
     const JAVDB_DOMAIN = 'javdb.com';
     const TORRENTKITTY_DOMAIN = 'www.torrentkitty.one';
     const MMTV_DOMAIN = '7mmtv.sx';
-    const JAVLIB_DOMAIN = 'r86m.com';
 
     // 磁链版本偏好：站点标题格式不稳定（如 [HD 720p] / [HD/720p] / HD720p），用正则兼容分隔符。
     // 优先级：默认 [H265 1080p] > [MP4/720p] > +++ [FHD] > [HD 720p] > [FHDC]
@@ -2947,10 +2945,10 @@
                                 //console.log(w.queue);
                                 w.queue.push(() => {
                                     let defer = $.Deferred();
-                                    let promise1 = Common.request(`https://${JAVLIB_DOMAIN}/ja/?v=${_vid}`);
+                                    let promise1 = Common.request(`https://${domain}/ja/?v=${_vid}`);
                                     promise1.then((result) => {
                                         if(result.loadstuts && result.status < 300){
-                                            indexCd_id = "#vid_" + result.finalUrl.split("=")[1]; //例如：http://www.j12lib.com/cn/?v=javlikd42a
+                                            indexCd_id = "#vid_" + result.finalUrl.split("=")[1]; //例如：https://www.javlibrary.com/cn/?v=javlikd42a
                                             let doc = result.responseText;
                                             let movie_info = doc.substring(doc.search(/<table id="video_jacket_info">/),
                                                 doc.search(/<div id="video_favorite_edit" class="">/));
@@ -3135,19 +3133,14 @@
                         }
                         resolve();
                     }).then(() => {
-                        // 延迟1秒运行定时循环函数
+                        // 延迟0.5秒等待详情补全队列执行完成
                         setTimeout(() => {
-                            // 判断域名是否当前页
-                            if (new RegExp(JAVLIB_DOMAIN).test(domain)) {
-                                // 定时循环函数,当队列执行完成时结束
-                                var s4 = setInterval(() => {
-                                    if (this.queue.taskList.length == 0) {
-                                        defer.resolve();
-                                    }
-                                }, 200);
-                            } else {
-                                defer.resolve();
-                            }
+                            var s4 = setInterval(() => {
+                                if (this.queue.taskList.length == 0) {
+                                    clearInterval(s4);
+                                    defer.resolve();
+                                }
+                            }, 200);
                         }, 500);
                     });
                     return defer.promise();
