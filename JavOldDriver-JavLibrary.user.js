@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV老司机（JavLibrary版）
 // @namespace    https://github.com/LRTFK/javOldDriver
-// @version      2026.12.19.9
+// @version      2026.12.19.10
 // @supportURL   https://github.com/LRTFK/javOldDriver/issues
 // @source       https://github.com/LRTFK/javOldDriver
 // @updateURL    https://raw.githubusercontent.com/LRTFK/javOldDriver/feature/javlibrary-fork/JavOldDriver-JavLibrary.user.js
@@ -23,7 +23,6 @@
 
 // @run-at       document-idle
 // @grant        GM_xmlhttpRequest
-// @grant        GM_download
 // @grant        GM_addStyle
 // @grant        GM_getValue
 // @grant        GM_setValue
@@ -53,6 +52,7 @@
 // 已知问题：javlib加了Cloudflare防御，目前更新版本利用新网址列表功能已经复活8成以上，代价是2秒左右刷新一个列表的番号。目前只能这样了。
 //          如有更优方案，可留言反馈。另外blogjav站已经能访问了，但新番号基本无预览图了，就做一个备用预览大图源吧。
 
+// 2026.12.19.10 预览视频下载改为直接新标签打开 FANZA 直链，由浏览器接管播放/下载。
 // 2026.12.19.9 预览视频下载改用 GM_download 交给浏览器下载管理器，显示进度并流式落盘。
 // 2026.12.19.8 详情页「在线预览」新增预览视频下载入口，通过 FANZA GraphQL 获取预告片直链下载。
 // 2026.12.19.7 详情页「javdb评价」移入 video_favorite_edit 内，与现有内容同行显示。
@@ -2814,7 +2814,16 @@
                         </div>
                     `);
 
-                    // 预览视频下载（FANZA 预告片）
+                    // 预览视频下载（FANZA 预告片直链，新标签打开交由浏览器处理）
+                    let previewVideoPromise = null;
+                    let loadPreviewVideo = function () {
+                        if (!previewVideoPromise) {
+                            previewVideoPromise = Common.getFanzaPreviewVideo(previewDmmId);
+                        }
+                        return previewVideoPromise;
+                    };
+                    $('#jav-preview-video-download').off('mouseenter.javPreviewVideo focus.javPreviewVideo')
+                        .on('mouseenter.javPreviewVideo focus.javPreviewVideo', loadPreviewVideo);
                     $('#jav-preview-video-download').off('click.javPreviewVideo').on('click.javPreviewVideo', function (e) {
                         e.preventDefault();
                         let btn = this;
@@ -2826,40 +2835,27 @@
                             btn.removeAttribute('data-loading');
                             btn.textContent = oldText;
                         };
-                        Common.getFanzaPreviewVideo(previewDmmId).then(info => {
+                        loadPreviewVideo().then(info => {
+                            restore();
                             if (!info) {
-                                restore();
                                 console.log('未找到预览视频：' + previewDmmId);
                                 Common.notifiy('预览视频下载', '未找到该番号的预览视频', icon);
                                 return;
                             }
-                            let filename = (Common.getAvCode(AVID) || previewDmmId).replace(/[\\/:*?"<>|]/g, '_') + '_preview.mp4';
-                            if (typeof GM_download !== 'function') {
-                                restore();
-                                Common.notifiy('预览视频下载失败', '当前脚本管理器不支持 GM_download', icon);
-                                return;
-                            }
-                            restore();
-                            Common.notifiy('预览视频下载', '已开始下载：' + filename, icon);
-                            GM_download({
-                                url: info.url,
-                                name: filename,
-                                saveAs: false,
-                                onload: () => {
-                                    console.log('预览视频下载完成：' + filename);
-                                },
-                                onerror: err => {
-                                    console.log('预览视频下载失败：' + info.url, err);
-                                    Common.notifiy('预览视频下载失败', '请检查网络或代理后重试', icon);
-                                },
-                                ontimeout: () => {
-                                    console.log('预览视频下载超时：' + info.url);
-                                    Common.notifiy('预览视频下载失败', '下载超时，请重试', icon);
-                                }
-                            });
+                            console.log('打开预览视频直链：' + info.url);
+                            let link = document.createElement('a');
+                            link.href = info.url;
+                            link.target = '_blank';
+                            link.rel = 'noopener';
+                            link.style.display = 'none';
+                            document.body.appendChild(link);
+                            link.click();
+                            setTimeout(() => {
+                                if (link.parentNode) link.parentNode.removeChild(link);
+                            }, 1000);
                         }).catch(err => {
                             restore();
-                            console.log('预览视频下载异常：', err);
+                            console.log('预览视频获取异常：', err);
                             Common.notifiy('预览视频下载失败', '请稍后重试', icon);
                         });
                     });
