@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV老司机（JavLibrary版）
 // @namespace    https://github.com/LRTFK/javOldDriver
-// @version      2026.12.19.11
+// @version      2026.12.19.12
 // @supportURL   https://github.com/LRTFK/javOldDriver/issues
 // @source       https://github.com/LRTFK/javOldDriver
 // @updateURL    https://raw.githubusercontent.com/LRTFK/javOldDriver/feature/javlibrary-fork/JavOldDriver-JavLibrary.user.js
@@ -23,6 +23,7 @@
 
 // @run-at       document-idle
 // @grant        GM_xmlhttpRequest
+// @grant        GM_download
 // @grant        GM_addStyle
 // @grant        GM_getValue
 // @grant        GM_setValue
@@ -52,6 +53,7 @@
 // 已知问题：javlib加了Cloudflare防御，目前更新版本利用新网址列表功能已经复活8成以上，代价是2秒左右刷新一个列表的番号。目前只能这样了。
 //          如有更优方案，可留言反馈。另外blogjav站已经能访问了，但新番号基本无预览图了，就做一个备用预览大图源吧。
 
+// 2026.12.19.12 预览视频下载改用 GM_download，由浏览器下载管理器流式落盘并自定义文件名。
 // 2026.12.19.11 预览视频获取增加请求重试与番号搜索兜底，修复部分作品（如 SOD）提示未找到的问题。
 // 2026.12.19.10 预览视频下载改为直接新标签打开 FANZA 直链，由浏览器接管播放/下载。
 // 2026.12.19.9 预览视频下载改用 GM_download 交给浏览器下载管理器，显示进度并流式落盘。
@@ -2878,7 +2880,7 @@
                         </div>
                     `);
 
-                    // 预览视频下载（FANZA 预告片直链，新标签打开交由浏览器处理）
+                    // 预览视频下载（FANZA 预告片直链，交给 GM_download 流式下载）
                     let previewVideoPromise = null;
                     let loadPreviewVideo = function () {
                         if (!previewVideoPromise) {
@@ -2909,17 +2911,30 @@
                                 Common.notifiy('预览视频下载', '未找到该番号的预览视频', icon);
                                 return;
                             }
-                            console.log('打开预览视频直链：' + info.url);
-                            let link = document.createElement('a');
-                            link.href = info.url;
-                            link.target = '_blank';
-                            link.rel = 'noopener';
-                            link.style.display = 'none';
-                            document.body.appendChild(link);
-                            link.click();
-                            setTimeout(() => {
-                                if (link.parentNode) link.parentNode.removeChild(link);
-                            }, 1000);
+                            let filename = (Common.getAvCode(AVID) || info.dmmId || 'preview').replace(/[\\/:*?"<>|]/g, '_') + '_preview.mp4';
+                            if (typeof GM_download !== 'function') {
+                                console.log('GM_download 不可用，改用新标签打开：' + info.url);
+                                window.open(info.url, '_blank', 'noopener');
+                                return;
+                            }
+                            console.log('GM_download 开始下载：' + filename + ' <- ' + info.url);
+                            Common.notifiy('预览视频下载', '已开始下载：' + filename, icon);
+                            GM_download({
+                                url: info.url,
+                                name: filename,
+                                saveAs: false,
+                                onload: () => {
+                                    console.log('预览视频下载完成：' + filename);
+                                },
+                                onerror: err => {
+                                    console.log('预览视频下载失败：' + info.url, err);
+                                    Common.notifiy('预览视频下载失败', '请检查网络或代理后重试', icon);
+                                },
+                                ontimeout: () => {
+                                    console.log('预览视频下载超时：' + info.url);
+                                    Common.notifiy('预览视频下载失败', '下载超时，请重试', icon);
+                                }
+                            });
                         }).catch(err => {
                             restore();
                             console.log('预览视频获取异常：', err);
