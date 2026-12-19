@@ -1,10 +1,12 @@
 // ==UserScript==
-// @name         JAV老司机
-// @namespace    https://sleazyfork.org/zh-CN/users/25794
-// @version      3.11.5
-// @supportURL   https://sleazyfork.org/zh-CN/scripts/25781/feedback
-// @source       https://github.com/hobbyfang/javOldDriver
-// @description  JAV老司机（JavLibrary 专用）。拥有高效浏览Jav的页面排版，JAV高清预览大图，JAV列表无限滚动自动加载，合成“挊”的自动获取JAV磁链接，一键自动115离线下载，番号详情页一键搜索/保存中文字幕。。。。没时间解释了，快上车！
+// @name         JAV老司机（JavLibrary版）
+// @namespace    https://github.com/LRTFK/javOldDriver
+// @version      2026.12.19
+// @supportURL   https://github.com/LRTFK/javOldDriver/issues
+// @source       https://github.com/LRTFK/javOldDriver
+// @updateURL    https://raw.githubusercontent.com/LRTFK/javOldDriver/feature/javlibrary-fork/JavOldDriver-JavLibrary.user.js
+// @downloadURL  https://raw.githubusercontent.com/LRTFK/javOldDriver/feature/javlibrary-fork/JavOldDriver-JavLibrary.user.js
+// @description  JAV老司机（JavLibrary版）：JavLibrary 专用。拥有高效浏览Jav的页面排版，JAV高清预览大图，JAV列表无限滚动自动加载，合成“挊”的自动获取JAV磁链接，一键自动115离线下载，番号详情页一键搜索/保存中文字幕。。。。没时间解释了，快上车！
 // @author       Hobby
 
 // @require      https://lib.baomitu.com/jquery/2.2.4/jquery.min.js
@@ -13,7 +15,7 @@
 // @require      https://cdn.jsdelivr.net/npm/jquery@2.2.4/dist/jquery.min.js
 // @require      https://cdn.jsdelivr.net/npm/lovefield@2.1.12/dist/lovefield.min.js
 // @require      https://cdn.jsdelivr.net/npm/sweetalert2@9.17.2/dist/sweetalert2.all.min.js
-// @resource     icon https://cdn.jsdelivr.net/gh/hobbyfang/javOldDriver@master/115helper_icon_001.jpg
+// @resource     icon https://raw.githubusercontent.com/LRTFK/javOldDriver/feature/javlibrary-fork/115helper_icon_001.jpg
 
 // javlib主要有码jav资源、排行榜、点评，最新地址在github.com/javlibcom
 // @include      *://*javlibrary.com/*
@@ -53,7 +55,9 @@
 // 已知问题：javlib加了Cloudflare防御，目前更新版本利用新网址列表功能已经复活8成以上，代价是2秒左右刷新一个列表的番号。目前只能这样了。
 //          如有更优方案，可留言反馈。另外blogjav站已经能访问了，但新番号基本无预览图了，就做一个备用预览大图源吧。
 
+// 2026.12.19 脚本更名为「JAV老司机（JavLibrary版）」，独立版本号、更新渠道与存储空间（IndexedDB javlibrary_v3、GM 键 javlib_ 前缀），与原版脚本并存且互不覆盖。
 // v3.11.5 在线预览新增 blogjav 对应作品链接。
+// v3.11.4 missav 域名更新为 missav.ai；适配 JavStore 新搜索接口与页面结构。
 // v3.11.3 样张放大浮层新增「下载」按钮，按实际图片格式保存当前大图。
 // v3.11.2 详情页评分/跳转/预览/字幕入口统一改为演员条下方自上而下依次排布。
 // v3.11.1 移除115/夸克网盘查重及详情页自动写入已阅记录功能。
@@ -126,6 +130,11 @@
 /* jshint -W097 */
 (function () {
     'use strict';
+    // 存储隔离：GM 存储键统一加前缀，避免与原版脚本共享数据
+    const GM_KEY_PREFIX = 'javlib_';
+    const gmGet = (key, defaultValue) => GM_getValue(GM_KEY_PREFIX + key, defaultValue);
+    const gmSet = (key, value) => GM_setValue(GM_KEY_PREFIX + key, value);
+
     const BTSOW_DOMAIN = 'btsow.motorcycles';
     const JAVDB_DOMAIN = 'javdb.com';
     const TORRENTKITTY_DOMAIN = 'www.torrentkitty.one';
@@ -206,11 +215,11 @@
     }
 
     // 115用户ID
-    let jav_userID = GM_getValue('jav_user_id', 0);
+    let jav_userID = gmGet('jav_user_id', 0);
     // icon图标
     let icon = GM_getResourceURL('icon');
     // 瀑布流状态：1：开启、0：关闭
-    let waterfallScrollStatus = GM_getValue('scroll_status', 1);
+    let waterfallScrollStatus = gmGet('scroll_status', 1);
     // 当前网页域名
     let domain = location.host;
     // 数据库
@@ -323,54 +332,54 @@
     class Common {
         static init() {
             // 是否新版本
-            let isNewVersion = Common.compareVersions(GM_info.script.version, GM_getValue("javOldDriver_version", "0.0.1"));
+            let isNewVersion = Common.compareVersions(GM_info.script.version, gmGet("javOldDriver_version", "0.0.1"));
 
             // 磁链访问地址初始化
-            if (isNewVersion || GM_getValue('btsow_url', undefined) === undefined) {
-                GM_setValue('btsow_url', BTSOW_DOMAIN);
+            if (isNewVersion || gmGet('btsow_url', undefined) === undefined) {
+                gmSet('btsow_url', BTSOW_DOMAIN);
             }
-            if (isNewVersion || GM_getValue('btdig_url', undefined) === undefined) {
-                GM_setValue('btdig_url', 'www.btdig.com');
+            if (isNewVersion || gmGet('btdig_url', undefined) === undefined) {
+                gmSet('btdig_url', 'www.btdig.com');
             }
-            if (isNewVersion || GM_getValue('nyaa_url', undefined) === undefined) {
-                GM_setValue('nyaa_url', 'sukebei.nyaa.si');
+            if (isNewVersion || gmGet('nyaa_url', undefined) === undefined) {
+                gmSet('nyaa_url', 'sukebei.nyaa.si');
             }
-            if (isNewVersion || GM_getValue('torrentkitty_url', undefined) === undefined) {
-                GM_setValue('torrentkitty_url', TORRENTKITTY_DOMAIN);
+            if (isNewVersion || gmGet('torrentkitty_url', undefined) === undefined) {
+                gmSet('torrentkitty_url', TORRENTKITTY_DOMAIN);
             }
-            if (isNewVersion || GM_getValue('javdb_url', undefined) === undefined) {
-                GM_setValue('javdb_url', JAVDB_DOMAIN);
+            if (isNewVersion || gmGet('javdb_url', undefined) === undefined) {
+                gmSet('javdb_url', JAVDB_DOMAIN);
             }
-            if (isNewVersion || GM_getValue('javbus_url', undefined) === undefined) {
-                GM_setValue('javbus_url', 'www.javbus.com');
+            if (isNewVersion || gmGet('javbus_url', undefined) === undefined) {
+                gmSet('javbus_url', 'www.javbus.com');
             }
             // 首次升级时把磁链搜索渠道默认切换到 NYAA（只执行一次）
-            if (GM_getValue('nyaa_first', 1) !== 0 && !GM_getValue('javOldDriver_nyaa_migrated', false)) {
-                GM_setValue('search_index', GM_getValue('nyaa_url'));
-                GM_setValue('javOldDriver_nyaa_migrated', true);
+            if (gmGet('nyaa_first', 1) !== 0 && !gmGet('javOldDriver_nyaa_migrated', false)) {
+                gmSet('search_index', gmGet('nyaa_url'));
+                gmSet('javOldDriver_nyaa_migrated', true);
             }
             // 字幕下载开关：只在未定义时初始化，避免版本升级重置用户选择
-            if (GM_getValue('subtitle_button', undefined) === undefined) {
-                GM_setValue('subtitle_button', 1);
+            if (gmGet('subtitle_button', undefined) === undefined) {
+                gmSet('subtitle_button', 1);
             }
-            if (GM_getValue('subtitlecat_enable', undefined) === undefined) {
-                GM_setValue('subtitlecat_enable', 1);
+            if (gmGet('subtitlecat_enable', undefined) === undefined) {
+                gmSet('subtitlecat_enable', 1);
             }
-            GM_setValue("javOldDriver_version", GM_info.script.version);
+            gmSet("javOldDriver_version", GM_info.script.version);
 
             GM_registerMenuCommand('设置', () => { Common.openSystemConfig() });
         }
 
         static openSystemConfig() {
             let scroll_true = '';
-            if (GM_getValue('scroll_status', 1) !== 0) {
-                GM_setValue('scroll_status', 1);
+            if (gmGet('scroll_status', 1) !== 0) {
+                gmSet('scroll_status', 1);
                 scroll_true = "checked";
             }
-            let nyaa_first_true = GM_getValue('nyaa_first', 1) !== 0 ? 'checked' : '';
-            let preferred_sort_true = GM_getValue('preferred_sort', 1) !== 0 ? 'checked' : '';
-            let subtitle_button_true = GM_getValue('subtitle_button', 1) !== 0 ? 'checked' : '';
-            let subtitlecat_true = GM_getValue('subtitlecat_enable', 1) !== 0 ? 'checked' : '';
+            let nyaa_first_true = gmGet('nyaa_first', 1) !== 0 ? 'checked' : '';
+            let preferred_sort_true = gmGet('preferred_sort', 1) !== 0 ? 'checked' : '';
+            let subtitle_button_true = gmGet('subtitle_button', 1) !== 0 ? 'checked' : '';
+            let subtitlecat_true = gmGet('subtitlecat_enable', 1) !== 0 ? 'checked' : '';
 
             let dom = `<div>
                        <label class="tm-setting">开启瀑布流(自动加载下一页)<input type="checkbox" id="scroll_true" ${scroll_true} class="tm-checkbox"></label>
@@ -378,12 +387,12 @@
                        <label class="tm-setting">磁链按版本偏好排序<input type="checkbox" id="preferred_sort" ${preferred_sort_true} class="tm-checkbox"></label>
                        <label class="tm-setting">详情页显示字幕下载<input type="checkbox" id="subtitle_button" ${subtitle_button_true} class="tm-checkbox"></label>
                        <label class="tm-setting">字幕搜索包含字幕猫<input type="checkbox" id="subtitlecat_enable" ${subtitlecat_true} class="tm-checkbox"></label>
-                    <label class="tm-setting">javdb网址<input type="text" id="javdb_url" class="tm-text" value="${GM_getValue('javdb_url')}"></label>
-                       <label class="tm-setting">btsow网址<input type="text" id="btsow_url" class="tm-text" value="${GM_getValue('btsow_url')}"></label>
-                       <label class="tm-setting">btdig网址<input type="text" id="btdig_url" class="tm-text" value="${GM_getValue('btdig_url')}"></label>
-                       <label class="tm-setting">nyaa网址<input type="text" id="nyaa_url" class="tm-text" value="${GM_getValue('nyaa_url')}"></label>
-                    <label class="tm-setting">torrentkitty网址<input type="text" id="torrentkitty_url" class="tm-text" value="${GM_getValue('torrentkitty_url')}"></label>
-                       <label class="tm-setting">javbus网址<input type="text" id="javbus_url" class="tm-text" value="${GM_getValue('javbus_url')}"></label>
+                    <label class="tm-setting">javdb网址<input type="text" id="javdb_url" class="tm-text" value="${gmGet('javdb_url')}"></label>
+                       <label class="tm-setting">btsow网址<input type="text" id="btsow_url" class="tm-text" value="${gmGet('btsow_url')}"></label>
+                       <label class="tm-setting">btdig网址<input type="text" id="btdig_url" class="tm-text" value="${gmGet('btdig_url')}"></label>
+                       <label class="tm-setting">nyaa网址<input type="text" id="nyaa_url" class="tm-text" value="${gmGet('nyaa_url')}"></label>
+                    <label class="tm-setting">torrentkitty网址<input type="text" id="torrentkitty_url" class="tm-text" value="${gmGet('torrentkitty_url')}"></label>
+                       <label class="tm-setting">javbus网址<input type="text" id="javbus_url" class="tm-text" value="${gmGet('javbus_url')}"></label>
                     </div>`;
             let $dom = $(dom);
             Swal.fire({
@@ -393,22 +402,22 @@
             }).then((result) => {
                 if (result.value) {
                     if ($('#scroll_true')[0].checked) {
-                        GM_setValue('scroll_status', 1);
+                        gmSet('scroll_status', 1);
                     } else {
-                        GM_setValue('scroll_status', 0);
+                        gmSet('scroll_status', 0);
                     }
-                    GM_setValue('btsow_url', $('#btsow_url').val());
-                    GM_setValue('btdig_url', $('#btdig_url').val());
-                    GM_setValue('nyaa_url', $('#nyaa_url').val());
-                    GM_setValue('torrentkitty_url', $('#torrentkitty_url').val());
-                    GM_setValue('javdb_url', $('#javdb_url').val());
-                    GM_setValue('javbus_url', $('#javbus_url').val());
-                    GM_setValue('nyaa_first', $('#nyaa_first')[0].checked ? 1 : 0);
-                    GM_setValue('preferred_sort', $('#preferred_sort')[0].checked ? 1 : 0);
-                    GM_setValue('subtitle_button', $('#subtitle_button')[0].checked ? 1 : 0);
-                    GM_setValue('subtitlecat_enable', $('#subtitlecat_enable')[0].checked ? 1 : 0);
+                    gmSet('btsow_url', $('#btsow_url').val());
+                    gmSet('btdig_url', $('#btdig_url').val());
+                    gmSet('nyaa_url', $('#nyaa_url').val());
+                    gmSet('torrentkitty_url', $('#torrentkitty_url').val());
+                    gmSet('javdb_url', $('#javdb_url').val());
+                    gmSet('javbus_url', $('#javbus_url').val());
+                    gmSet('nyaa_first', $('#nyaa_first')[0].checked ? 1 : 0);
+                    gmSet('preferred_sort', $('#preferred_sort')[0].checked ? 1 : 0);
+                    gmSet('subtitle_button', $('#subtitle_button')[0].checked ? 1 : 0);
+                    gmSet('subtitlecat_enable', $('#subtitlecat_enable')[0].checked ? 1 : 0);
                     if ($('#nyaa_first')[0].checked) {
-                        GM_setValue('search_index', GM_getValue('nyaa_url'));
+                        gmSet('search_index', gmGet('nyaa_url'));
                     }
                     history.go(0);
                 }
@@ -780,7 +789,7 @@
                 if (e.button < 2) {
                     Common.getJavStoreSearchUrl(avid).then((url) => {
                         if (url) {
-                            GM_setValue(url, avid);
+                            gmSet(url, avid);
                             GM_openInTab(url, { active: !e.button, insert: true, setParent: true });
                         } else {
                             Common.notifiy(`JavStore查无此番号: ${avid}`, '换个JAV站点查找试试吧!', icon, "");
@@ -968,7 +977,7 @@
          */
         static getJavDbData(avid) {
             return new Promise((resolve, reject) => {
-                let promise = Common.request("https://" + GM_getValue('javdb_url') + "/search?f=all&q=" + avid);
+                let promise = Common.request("https://" + gmGet('javdb_url') + "/search?f=all&q=" + avid);
                 promise.then((result) => {
                     if (!result.loadstuts) {
                         console.log("javdb获取番号数据出错");
@@ -979,9 +988,9 @@
                         let javdbData = {};
                         javdbData.score = $(a[0].parentElement).find('.score>span').text();
                         if(a[0].parentElement.href.indexOf("http") >= 0) {
-                            javdbData.url = a[0].parentElement.href.replace(location.origin, 'https://' + [GM_getValue('javdb_url')]);
+                            javdbData.url = a[0].parentElement.href.replace(location.origin, 'https://' + [gmGet('javdb_url')]);
                         } else {
-                            javdbData.url = 'https://' + [GM_getValue('javdb_url')] + a[0].parentElement.href;
+                            javdbData.url = 'https://' + [gmGet('javdb_url')] + a[0].parentElement.href;
                         }
                         resolve(javdbData);
                     } else {
@@ -996,7 +1005,7 @@
          * @returns {boolean}
          */
         static browseJavidHasCache(javId) {
-            return GM_getValue("myBrowseJavidArray", '[]').indexOf(javId) > 0 ? true : false;
+            return gmGet("myBrowseJavidArray", '[]').indexOf(javId) > 0 ? true : false;
         }
         /**
          * 保存番号到GM缓存
@@ -1004,14 +1013,14 @@
          */
         static addBrowseJavidCache(javId) {
             if (!this.browseJavidHasCache(javId)) {
-                let myBrowseJavidArray = JSON.parse(GM_getValue("myBrowseJavidArray", '[]'));
+                let myBrowseJavidArray = JSON.parse(gmGet("myBrowseJavidArray", '[]'));
                 myBrowseJavidArray.push(javId);
-                GM_setValue("myBrowseJavidArray", JSON.stringify(myBrowseJavidArray));
+                gmSet("myBrowseJavidArray", JSON.stringify(myBrowseJavidArray));
             }
         }
         static getSchemaBuilder() {
             // 构造jav库
-            let ds = lf.schema.create('jav_v3', 5);
+            let ds = lf.schema.create('javlibrary_v3', 5);
             // 创建MyMovie表
             ds.createTable('MyMovie').
                 //addColumn('id', lf.Type.INTEGER).
@@ -1068,11 +1077,11 @@
      */
     class Subtitle {
         static enabled() {
-            return GM_getValue('subtitle_button', 1) !== 0;
+            return gmGet('subtitle_button', 1) !== 0;
         }
 
         static subtitlecatEnabled() {
-            return GM_getValue('subtitlecat_enable', 1) !== 0;
+            return gmGet('subtitlecat_enable', 1) !== 0;
         }
 
         static addStyle() {
@@ -2118,7 +2127,7 @@
             Common.toString();// 无此步骤Common作用域失效,暂时未知原因
             let todo = async () => {    // todo 190628
                 await this.loadPageNumData(pageName, 1);
-                for (let i = 2; i < GM_getValue(pageName + "_pageNum") + 1; i++) {
+                for (let i = 2; i < gmGet(pageName + "_pageNum") + 1; i++) {
                     queue.push(() => {
                         let defer = $.Deferred();
                         this.loadPageNumData(pageName, i).then(() => {
@@ -2145,7 +2154,7 @@
                     if (PageNum == 1) {
                         let docArr = doc.split("的影片: ");
                         let totalNum = parseInt(docArr[1].substring(0, docArr[1].search(/<\/div/)));
-                        GM_setValue(pageName + "_pageNum", parseInt((totalNum + 19) / 20));
+                        gmSet(pageName + "_pageNum", parseInt((totalNum + 19) / 20));
                     }
                     let tableText = doc.substring(doc.search(/<table class="videotextlist">/), doc.search(/<table style="width: 95%; margin: 10px auto;">/));
                     //<table class="videotextlist">  //<table style="width: 95%; margin: 10px auto;">
@@ -2168,7 +2177,7 @@
                     }
 
                     // 保存当前页的json格式数据
-                    GM_setValue(pageName + "_myBrowseJson" + result.finalUrl.split("page=")[1], myBrowseJson);
+                    gmSet(pageName + "_myBrowseJson" + result.finalUrl.split("page=")[1], myBrowseJson);
                     console.log("处理完url:" + location.origin + "/ja/" + pageName + ".php?&sort=added&page=" + PageNum);
                     resolve();
                 });
@@ -2182,24 +2191,24 @@
          */
         static mergeJson(pageName) {
             // 读取访问指定网页的页数量
-            var p = GM_getValue(pageName + "_pageNum");
+            var p = gmGet(pageName + "_pageNum");
             if (p > 0) {
-                GM_setValue(pageName + "_myBrowseJsonAll", "");
+                gmSet(pageName + "_myBrowseJsonAll", "");
                 // 循环合并Json,以同步方式保存.
                 let loopMerge = async () => {
                     for (let i = 1; i < p; i++) {
-                        let tempJson = GM_getValue(pageName + "_myBrowseJson" + i);
+                        let tempJson = gmGet(pageName + "_myBrowseJson" + i);
                         if (tempJson && tempJson !== "") {
                             await new Promise(resolve => {
-                                GM_setValue(pageName + "_myBrowseJsonAll", GM_getValue(pageName + "_myBrowseJsonAll") + tempJson);
+                                gmSet(pageName + "_myBrowseJsonAll", gmGet(pageName + "_myBrowseJsonAll") + tempJson);
                                 resolve();
                             })
                         }
                     }
                 };
                 return loopMerge().then(() => {
-                    console.log("doNum:" + (GM_getValue("doNum") + 1) + "  --" + pageName);
-                    GM_setValue("doNum", GM_getValue("doNum") + 1);
+                    console.log("doNum:" + (gmGet("doNum") + 1) + "  --" + pageName);
+                    gmSet("doNum", gmGet("doNum") + 1);
                 });
             }
         }
@@ -2235,17 +2244,17 @@
          * 初始化同步保存数据方法
          */
         static syncSaveData() {
-            GM_setValue("doNum", 0);//console.log("saveData");
+            gmSet("doNum", 0);//console.log("saveData");
             let pm1 = this.mergeJson("mv_wanted");
             let pm2 = this.mergeJson("mv_watched");
             let pm3 = this.mergeJson("mv_owned");
 
             Promise.all([pm1, pm2, pm3]).then(() => {
                 console.log("mergeJson处理完毕");
-                if (GM_getValue("doNum") === 3) {
-                    let j1 = GM_getValue("mv_wanted_myBrowseJsonAll");
-                    let j2 = GM_getValue("mv_watched_myBrowseJsonAll");
-                    let j3 = GM_getValue("mv_owned_myBrowseJsonAll");
+                if (gmGet("doNum") === 3) {
+                    let j1 = gmGet("mv_wanted_myBrowseJsonAll");
+                    let j2 = gmGet("mv_watched_myBrowseJsonAll");
+                    let j3 = gmGet("mv_owned_myBrowseJsonAll");
                     //let myBrowseAll = j3.substring(0, j3.length - 1);
                     let myBrowseAll = j1 + j2 + j3.substring(0, j3.length - 1);
                     let myBrowseArray = JSON.parse("[" + myBrowseAll + "]");
@@ -2256,12 +2265,12 @@
                             resultObj["add_time"] = item["add_time"];
                         }
                     });
-                    GM_setValue("myBrowseAllData", JSON.stringify(myBrowseArray));
+                    gmSet("myBrowseAllData", JSON.stringify(myBrowseArray));
                     //应同步的总数
-                    GM_setValue("myBrowseAllNum", myBrowseArray.length);//console.log(JSON.stringify(myBrowseArray));
+                    gmSet("myBrowseAllNum", myBrowseArray.length);//console.log(JSON.stringify(myBrowseArray));
 
                     let startTime = new Date();//console.log("startTime: " + startTime);
-                    let b = GM_getValue(domain + "_stepTwo_V3", false);
+                    let b = gmGet(domain + "_stepTwo_V3", false);
                     if (!b) {
                         let jsonObj;
                         let row;
@@ -2293,9 +2302,9 @@
                             Common.addBrowseJavidCache(jsonObj.code);
                         }
                         // 如果保存影片数量大于等于需同步总数，则同步完成
-                        if (GM_getValue(domain + "_saveMovieNum", 0) >= myBrowseArray.length) {
-                            GM_setValue(domain + "_stepTwo_V3", true);
-                            GM_setValue(domain + "_doDataSyncStepAll_V3", true);
+                        if (gmGet(domain + "_saveMovieNum", 0) >= myBrowseArray.length) {
+                            gmSet(domain + "_stepTwo_V3", true);
+                            gmSet(domain + "_doDataSyncStepAll_V3", true);
                         }
                         console.log(domain + "_stepTwoTime:" + (new Date() - startTime));
                         return Promise.resolve();
@@ -2337,7 +2346,7 @@
             let commonClass = Common;// 无此步骤Common作用域失效,暂时未知原因
             let $doc = $(commonClass.parsetext(result.responseText));
             let movie = Jav.getMovie($doc);
-            let myBrowseJsonArray = JSON.parse(GM_getValue("myBrowseAllData", "[]"));
+            let myBrowseJsonArray = JSON.parse(gmGet("myBrowseAllData", "[]"));
             if (myBrowseJsonArray.length > 0) {
                 let finalIndexCd = Common.getJavlibIndexCd(result.finalUrl);
                 let jsonObj = myBrowseJsonArray.filter((p) => {
@@ -2380,9 +2389,9 @@
             $(a3).attr("href", "#");
             $(a3).click(function () {
                 if ((/关闭/g).test($(this).html())) {
-                    GM_setValue('scroll_status', 0);
+                    gmSet('scroll_status', 0);
                 } else {
-                    GM_setValue('scroll_status', 1);
+                    gmSet('scroll_status', 1);
                 }
                 window.location.reload();
             });
@@ -2402,7 +2411,7 @@
                     return javDb.select().from(myMovie).where(myMovie.is_browse.eq(true)).exec();
                 }).then((results) => {
                     console.log("已经保存已阅影片数量:" + results.length);
-                    GM_setValue(domain + "_saveMovieNum", results.length);
+                    gmSet(domain + "_saveMovieNum", results.length);
                     // results.forEach(function(row) {
                     //     console.log(row['index_cd'],'|',row['code'],'|', row['add_time'],'|',row['movie_name']);
                     // });
@@ -2497,19 +2506,19 @@
                 if ($('a[href="myaccount.php"]').length) {
                     // 已经登录
                     // 从未同步过,同步云数据到本地数据库
-                    let isSync = GM_getValue(domain + "_doDataSyncStepAll_V3", false);
+                    let isSync = gmGet(domain + "_doDataSyncStepAll_V3", false);
                     console.log(domain + "  是否同步过：" + isSync);
                     if (!isSync) {
                         pm_mater.then(() => {
                             return new Promise(resolve => {
-                                var hasStepOne = GM_getValue(domain + "_stepOne_V3", false);
+                                var hasStepOne = gmGet(domain + "_stepOne_V3", false);
                                 let stepOneStartTime = new Date();
                                 console.log(domain + "  同步是否完成第一步：" + hasStepOne);
                                 if (!hasStepOne) {
                                     // 立即下载数据
-                                    GM_setValue("mv_wanted_pageNum", 0);
-                                    GM_setValue("mv_watched_pageNum", 0);
-                                    GM_setValue("mv_owned_pageNum", 0);
+                                    gmSet("mv_wanted_pageNum", 0);
+                                    gmSet("mv_watched_pageNum", 0);
+                                    gmSet("mv_owned_pageNum", 0);
 
                                     //start02 todo lovefieldDB
                                     // 创建请求队列  //浏览器对同一域名进行请求的最大并发连接数:chrome为6
@@ -2533,7 +2542,7 @@
                                                     }
                                                 }
                                                 if (end_num == queue.threads.length) {
-                                                    GM_setValue(domain + "_stepOne_V3", true);  // todo 需打开
+                                                    gmSet(domain + "_stepOne_V3", true);  // todo 需打开
                                                     console.log(domain + "_stepOneTime:" + (new Date() - stepOneStartTime));
                                                     clearInterval(s4);
                                                     return resolve();
@@ -2845,7 +2854,7 @@
                             <table><tbody><tr>
                                 <td class="header">JAV跳转:</td>
                                 <td id="linkJump">
-                                    <span class="genre"><a href="https://${GM_getValue('javbus_url')}/${AVID}" target="_blank">JavBus</a></span>
+                                    <span class="genre"><a href="https://${gmGet('javbus_url')}/${AVID}" target="_blank">JavBus</a></span>
                                 </td>
                             </tr></tbody></table>
                         </div>
@@ -3276,8 +3285,8 @@
             // 磁链搜索渠道顺序：NYAA 优先（可在设置中关闭）
             site_keys: () => {
                 let keys = Object.keys(thirdparty.nong.resource_sites);
-                let nyaa = GM_getValue('nyaa_url');
-                if (GM_getValue('nyaa_first', 1) !== 0 && keys.indexOf(nyaa) >= 0) {
+                let nyaa = gmGet('nyaa_url');
+                if (gmGet('nyaa_first', 1) !== 0 && keys.indexOf(nyaa) >= 0) {
                     keys = [nyaa].concat(keys.filter(k => k !== nyaa));
                 }
                 return keys;
@@ -3326,8 +3335,8 @@
                 },
             },
             resource_sites: {
-                [GM_getValue('javdb_url')]: (kw, callback) => {
-                    let promise = Common.request("https://" + GM_getValue('search_index') + "/search?f=download&q=" + kw, "https://" + GM_getValue('search_index') + "/");
+                [gmGet('javdb_url')]: (kw, callback) => {
+                    let promise = Common.request("https://" + gmGet('search_index') + "/search?f=download&q=" + kw, "https://" + gmGet('search_index') + "/");
                     promise.then((result) => {
                         let data = [];
                         return new Promise((resolve, reject) => {
@@ -3335,9 +3344,9 @@
                             let doc = Common.parsetext(result.responseText);
                             let a = $(doc).find(`.box .video-title:contains('${kw.toUpperCase().replace("+", "-")}')`);
                             if (a) {
-                                let url = a[0].parentElement.href.replace(location.origin, 'https://' + [GM_getValue('javdb_url')]);
+                                let url = a[0].parentElement.href.replace(location.origin, 'https://' + [gmGet('javdb_url')]);
                                 if(url.indexOf("http") < 0) {
-                                    url = 'https://' + [GM_getValue('javdb_url')] + url;
+                                    url = 'https://' + [gmGet('javdb_url')] + url;
                                 } 
                                 resolve(url);
                             }
@@ -3380,13 +3389,13 @@
                         });
                     });
                 },
-                [GM_getValue('btsow_url')]: (kw, callback) => {
-                    let promise = Common.request("https://" + GM_getValue('search_index') + "/search/" + kw);
+                [gmGet('btsow_url')]: (kw, callback) => {
+                    let promise = Common.request("https://" + gmGet('search_index') + "/search/" + kw);
                     promise.then((result) => {
                         thirdparty.nong.search_engines.full_url = result.finalUrl;
                         var doc = Common.parsetext(result.responseText);
                         if (!doc) {
-                            thirdparty.nong.search_engines.parse_error(GM_getValue('search_index'));
+                            thirdparty.nong.search_engines.parse_error(gmGet('search_index'));
                         }
                         var data = [];
                         var t = doc.getElementsByClassName('data-list')[0];
@@ -3406,8 +3415,8 @@
                         callback(result.finalUrl, data);
                     });
                 },
-                [GM_getValue('btdig_url')]: (kw, callback) => {
-                    let promise = Common.request("https://" + GM_getValue('search_index') + "/search?q=" + kw);
+                [gmGet('btdig_url')]: (kw, callback) => {
+                    let promise = Common.request("https://" + gmGet('search_index') + "/search?q=" + kw);
                     promise.then((result) => {
                         thirdparty.nong.search_engines.full_url = result.finalUrl;
                         let doc = Common.parsetext(result.responseText);
@@ -3434,13 +3443,13 @@
                         callback(result.finalUrl, data);
                     });
                 },
-                [GM_getValue('nyaa_url')]: (kw, callback) => {
-                    let promise = Common.request("https://" + GM_getValue('search_index') + "/?f=0&c=0_0&q=" + kw);
+                [gmGet('nyaa_url')]: (kw, callback) => {
+                    let promise = Common.request("https://" + gmGet('search_index') + "/?f=0&c=0_0&q=" + kw);
                     promise.then((result) => {
                         thirdparty.nong.search_engines.full_url = result.finalUrl;
                         let doc = Common.parsetext(result.responseText);
                         if (!doc) {
-                            thirdparty.nong.search_engines.parse_error(GM_getValue('search_index'));
+                            thirdparty.nong.search_engines.parse_error(gmGet('search_index'));
                         }
                         let data = [];
                         let t = doc.querySelectorAll("tr.default,tr.success");
@@ -3451,7 +3460,7 @@
                                     "maglink": elem.querySelector("td:nth-child(3)>a:nth-last-child(1)").href,
                                     //"torrent_url": "https://nyaa.si" + elem.querySelector("td:nth-child(3)>a:nth-child(1)").href,
                                     "size": elem.querySelector("td:nth-child(4)").textContent,
-                                    "src": "https://" + [GM_getValue('nyaa_url')]
+                                    "src": "https://" + [gmGet('nyaa_url')]
                                         + elem.querySelector("td:nth-child(2)>a:nth-child(1)").getAttribute('href'),
                                 });
                             }
@@ -3459,8 +3468,8 @@
                         callback(result.finalUrl, data);
                     });
                 },
-                [GM_getValue('torrentkitty_url')]: (kw, callback) => {
-                    let promise = Common.request("https://" + GM_getValue('search_index') + "/search/" + kw);
+                [gmGet('torrentkitty_url')]: (kw, callback) => {
+                    let promise = Common.request("https://" + gmGet('search_index') + "/search/" + kw);
                     promise.then((result) => {
                         thirdparty.nong.search_engines.full_url = result.finalUrl;
                         let doc = Common.parsetext(result.responseText);
@@ -3474,7 +3483,7 @@
                                     "title": elem.querySelector(".name").textContent,
                                     "maglink": elem.querySelector(".action>a:nth-child(2)").href,
                                     "size": elem.querySelector(".size").textContent,
-                                    "src": "https://" + [GM_getValue('torrentkitty_url')] + elem.querySelector(".action>a:nth-child(1)").getAttribute('href'),
+                                    "src": "https://" + [gmGet('torrentkitty_url')] + elem.querySelector(".action>a:nth-child(1)").getAttribute('href'),
                                 });
                             }
                         }
@@ -3500,17 +3509,17 @@
             // 挊
             search_engines: {
                 switch_engine: (i) => {
-                    // var index = GM_getValue("search_index",0);
-                    GM_setValue('search_index', i);
+                    // var index = gmGet("search_index",0);
+                    gmSet('search_index', i);
                     return i;
                 },
                 cur_engine: (kw, callback) => {
                     let ops = thirdparty.nong.site_keys();
-                    let z = thirdparty.nong.resource_sites[GM_getValue('search_index', ops[0])];
+                    let z = thirdparty.nong.resource_sites[gmGet('search_index', ops[0])];
                     if (!z) {
                         //alert("search engine not found");
-                        GM_setValue('search_index', thirdparty.nong.site_keys()[0]);
-                        z = thirdparty.nong.resource_sites[GM_getValue('search_index')];
+                        gmSet('search_index', thirdparty.nong.site_keys()[0]);
+                        z = thirdparty.nong.resource_sites[gmGet('search_index')];
                     }
                     return z(kw, callback);
                 },
@@ -3533,7 +3542,7 @@
                             if (i === 0) {
                                 var select = document.createElement("select");
                                 var ops = thirdparty.nong.site_keys(); // todo 181225
-                                var cur_index = GM_getValue("search_index", ops[0]);
+                                var cur_index = gmGet("search_index", ops[0]);
                                 for (var j = 0; j < ops.length; j++) {
                                     var op = document.createElement("option");
                                     op.value = ops[j];
@@ -3636,7 +3645,7 @@
                         var select_box = document.createElement('select');
                         select_box.id = 'nong-search-select';
                         select_box.setAttribute('title', '切换搜索结果');
-                        var search_name = GM_getValue('search', default_search_name);
+                        var search_name = gmGet('search', default_search_name);
                         for (var k in thirdparty.nong.search_engines) {
                             var o = document.createElement('option');
                             if (k == search_name) {
@@ -3698,7 +3707,7 @@
                 },
                 updata_table: (src, data, type) => {
                     if (type == 'full') {
-                        if (GM_getValue('preferred_sort', 1) !== 0) {
+                        if (gmGet('preferred_sort', 1) !== 0) {
                             data = rankByPreferredMagnetOrder(data);
                         }
                         var tab = $('#nong-table-new')[0];
@@ -3730,7 +3739,7 @@
                     }
                     else if ($(event.target).hasClass("nong-offline-download")) {
                         maglink = maglink.substr(0, 60);
-                        GM_setValue('magnet', maglink);
+                        gmSet('magnet', maglink);
                         //获取115 token接口
                         let promise = Common.request('http://115.com/?ct=offline&ac=space&_=' + new Date().getTime());
                         promise.then((responseDetails) => {
@@ -3837,14 +3846,14 @@
                                 let t = $('#jav-nong-head')[0].firstChild;
                                 t.firstChild.addEventListener('change', (e) => {
                                     console.log("url: http://" + e.target.value);
-                                    GM_setValue('search_index', e.target.value);
+                                    gmSet('search_index', e.target.value);
                                     let s = $('#nong-table-new')[0];
                                     s.parentElement.removeChild(s);
                                     thirdparty.nong.searchMagnetRun();
                                 });
 
-                                if (GM_getValue('search_index', null) === null) {
-                                    GM_setValue('search_index', thirdparty.nong.site_keys()[0]);
+                                if (gmGet('search_index', null) === null) {
+                                    gmSet('search_index', thirdparty.nong.site_keys()[0]);
                                 }
                                 thirdparty.nong.search_engines.cur_engine(main.cur_vid, (src, data) => { //callback
                                     if (data.length === 0) {
