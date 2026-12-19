@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV老司机（JavLibrary版）
 // @namespace    https://github.com/LRTFK/javOldDriver
-// @version      2026.12.19.2
+// @version      2026.12.19.3
 // @supportURL   https://github.com/LRTFK/javOldDriver/issues
 // @source       https://github.com/LRTFK/javOldDriver
 // @updateURL    https://raw.githubusercontent.com/LRTFK/javOldDriver/feature/javlibrary-fork/JavOldDriver-JavLibrary.user.js
@@ -34,7 +34,6 @@
 // @grant        GM_getResourceURL
 // @grant        GM_registerMenuCommand
 // @grant        GM_info
-// @grant        GM_openInTab
 
 // @connect      *
 // @copyright    hobby 2016-12-18
@@ -55,6 +54,7 @@
 // 已知问题：javlib加了Cloudflare防御，目前更新版本利用新网址列表功能已经复活8成以上，代价是2秒左右刷新一个列表的番号。目前只能这样了。
 //          如有更优方案，可留言反馈。另外blogjav站已经能访问了，但新番号基本无预览图了，就做一个备用预览大图源吧。
 
+// 2026.12.19.3 JavStore 跳转改为直接拼接搜索 URL 新标签打开，与其他站点保持一致。
 // 2026.12.19.2 详情页「字幕下载」入口调整到「在线预览」下方。
 // 2026.12.19.1 blogjav 预览图获取改为优先站内搜索，移除 Bing 查询。
 // 2026.12.19 脚本更名为「JAV老司机（JavLibrary版）」，独立版本号、更新渠道与存储空间（IndexedDB javlibrary_v3、GM 键 javlib_ 前缀），与原版脚本并存且互不覆盖。
@@ -738,68 +738,6 @@
                 cd = prefix + "+" + num;
             }
             return cd;
-        }
-        /**
-         * 获取查询javstore的url
-         * @param {string} avid 番号
-         * @returns {Promise}  返回符合JavStore查询番号参数的url
-         */
-        static getJavStoreSearchUrl(avid) {
-            let promise1 = Common.request(`https://javstore.net/search?q=${encodeURIComponent(avid)}`);
-            return promise1.then((result) => {
-                if (!result.loadstuts) return;
-                let doc = Common.parsetext(result.responseText);
-                // 搜索结果卡片：a[href$="-pn.html"]，标题位于 h3 或 img[alt]
-                let a_array = $(doc).find(`a[href$="-pn.html"]`);
-                let bestHref = null;
-                let bestId = -1;
-                // 筛选匹配的番号数据  FC2-PPV-9999999 => 正则/FC2.*PPV.*9999999/gi
-                let reg = RegExp(avid.replace(/-/g, ".*"), "gi");
-                //如果找到全高清大图优先获取全高清的
-                for (let i = 0; i < a_array.length; i++) {
-                    let $a = $(a_array[i]);
-                    let href = $a.attr("href") || "";
-                    let title = ($a.find("h3").text() || $a.find("img").attr("alt") || "").trim();
-                    if (title.search(reg) < 0) continue;
-                    let idMatch = href.match(/\d+/);
-                    let id = idMatch ? parseInt(idMatch[0]) : 0;
-                    if (bestHref === null) {
-                        bestHref = href;
-                        bestId = id;
-                    }
-                    let search_idx = title.search(/Uncensored|FHD|4K|Mosaic|CHINASES/i);
-                    // 是否更新的链接
-                    if (id > bestId && search_idx >= 0) {
-                        bestHref = href;
-                        bestId = id;
-                    }
-                }
-
-                if (!bestHref) return null;
-                return /^https?:\/\//i.test(bestHref) ? bestHref : `https://javstore.net${bestHref}`;
-            });
-        }
-        /**
-         * javstore链接加入鼠标点击打开页面事件
-         * @param {jQuery} $ele 链接元素
-         * @param {String} avid 番号
-         * @returns {jQuery} 链接元素
-         */
-        static javstoreLinkMousedown($ele, avid) {
-            $ele.mousedown((e) => {
-                //鼠标左键 0  鼠标中键滚轮 1
-                if (e.button < 2) {
-                    Common.getJavStoreSearchUrl(avid).then((url) => {
-                        if (url) {
-                            gmSet(url, avid);
-                            GM_openInTab(url, { active: !e.button, insert: true, setParent: true });
-                        } else {
-                            Common.notifiy(`JavStore查无此番号: ${avid}`, '换个JAV站点查找试试吧!', icon, "");
-                        }
-                    });
-                }
-            });
-            return $ele;
         }
         /**
          * 根据番号从blogjav获取封面与预览图Url
@@ -2783,6 +2721,7 @@
                             <table><tbody><tr>
                                 <td class="header">JAV跳转:</td>
                                 <td id="linkJump">
+                                    <span class="genre"><a href="https://javstore.net/search?q=${encodeURIComponent(AVID)}" target="_blank">JavStore</a></span>
                                     <span class="genre"><a href="https://${gmGet('javbus_url')}/${AVID}" target="_blank">JavBus</a></span>
                                 </td>
                             </tr></tbody></table>
@@ -2799,9 +2738,6 @@
                             </tr></tbody></table>
                         </div>
                     `);
-                    // javstoreLink
-                    let $span = $(`<span class="genre"><a href="javascript:void(0);">JavStore</a></span>`);
-                    $('#linkJump').prepend(Common.javstoreLinkMousedown($span, AVID));
 
                     //加入dmm评分数据
                     if (imgs.length) {
