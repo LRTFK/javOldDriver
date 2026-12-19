@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV老司机（JavLibrary版）
 // @namespace    https://github.com/LRTFK/javOldDriver
-// @version      2026.12.19.7
+// @version      2026.12.19.8
 // @supportURL   https://github.com/LRTFK/javOldDriver/issues
 // @source       https://github.com/LRTFK/javOldDriver
 // @updateURL    https://raw.githubusercontent.com/LRTFK/javOldDriver/feature/javlibrary-fork/JavOldDriver-JavLibrary.user.js
@@ -52,6 +52,7 @@
 // 已知问题：javlib加了Cloudflare防御，目前更新版本利用新网址列表功能已经复活8成以上，代价是2秒左右刷新一个列表的番号。目前只能这样了。
 //          如有更优方案，可留言反馈。另外blogjav站已经能访问了，但新番号基本无预览图了，就做一个备用预览大图源吧。
 
+// 2026.12.19.8 详情页「在线预览」新增预览视频下载入口，通过 FANZA GraphQL 获取预告片直链下载。
 // 2026.12.19.7 详情页「javdb评价」移入 video_favorite_edit 内，与现有内容同行显示。
 // 2026.12.19.6 移除已失效的 o83h.com、r86m.com 域名匹配，列表详情补全改用当前访问域名。
 // 2026.12.19.5 样张浮层下载改为按源文件扩展名请求原始格式并保留源文件名，避免被服务端转成 WebP。
@@ -719,8 +720,11 @@
          * @returns {string}  dmmId dmm的cid番号
          */
         static avIdToDmmId(avid) {
-            // todo:待优化
-            return avid;
+            let code = Common.getAvCode(String(avid || '').trim());
+            let match = code.match(/^([A-Za-z0-9]*?[A-Za-z][A-Za-z0-9]*)-([0-9]+)([A-Za-z]?)$/);
+            if (!match) return code.toLowerCase().replace(/[^a-z0-9]/g, '');
+            let num = match[2].length < 5 ? ('00000' + match[2]).slice(-5) : match[2];
+            return (match[1] + num + (match[3] || '')).toLowerCase();
         }
         /**
          * 获取查询blogjav的番号处理过后的查询字符
@@ -836,6 +840,48 @@
                 return dmmData; 
             }).catch(msg => {
                 return {};
+            });
+        }
+        /**
+         * 通过 DMM cid 获取 FANZA 预览视频（预告片）直链
+         * @param {string} dmmId DMM cid，如 ssis00001
+         * @returns {Promise} 成功返回 { url, dmmId }，失败返回 null
+         */
+        static getFanzaPreviewVideo(dmmId) {
+            if (!dmmId) return Promise.resolve(null);
+            let query = 'query($id: ID!){ ppvContent(id:$id){ sample2DMovie { highestMovieUrl } sampleVRMovie { highestMovieUrl } } }';
+            return new Promise((resolve) => {
+                console.log(`获取 FANZA 预览视频：${dmmId}`);
+                GM_xmlhttpRequest({
+                    url: 'https://api.video.dmm.co.jp/graphql',
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    data: JSON.stringify({ query: query, variables: { id: dmmId } }),
+                    timeout: 15000,
+                    onload: response => {
+                        try {
+                            let json = JSON.parse(response.responseText || '{}');
+                            let content = json.data && json.data.ppvContent;
+                            if (!content) {
+                                console.log('FANZA 未找到对应作品：' + dmmId);
+                                return resolve(null);
+                            }
+                            let url = (content.sample2DMovie && content.sample2DMovie.highestMovieUrl)
+                                || (content.sampleVRMovie && content.sampleVRMovie.highestMovieUrl)
+                                || '';
+                            if (!/^https?:\/\//i.test(url)) return resolve(null);
+                            resolve({ url: url, dmmId: dmmId });
+                        } catch (e) {
+                            console.log('FANZA 预览视频解析失败：', e);
+                            resolve(null);
+                        }
+                    },
+                    onerror: () => resolve(null),
+                    ontimeout: () => resolve(null),
+                    onabort: () => resolve(null)
+                });
             });
         }
         /**
@@ -2730,6 +2776,15 @@
                     // 挊
                     thirdparty.nong.searchMagnetRun();
 
+                    // 预览视频与 DMM 评价共用 DMM cid
+                    let previewDmmId = '';
+                    if (imgs.length) {
+                        previewDmmId = Common.getDmmId(imgs[0].src);
+                    }
+                    if (!previewDmmId) {
+                        previewDmmId = Common.avIdToDmmId(AVID);
+                    }
+
                     // 演员条下方依次排布：DMM评价、JAV跳转、在线预览
                     let $div_video_cast = $('#video_cast');
                     $div_video_cast.after(`
@@ -2751,19 +2806,73 @@
                                     <span class="genre"><a href="https://blogjav.net/?s=${Common.getBlogJavSearchVal(AVID)}" target="_blank">blogjav</a></span>
                                     <span class="genre"><a href="https://${MMTV_DOMAIN}/zh/censored_search/all/${AVID}/1.html" target="_blank" title="需解封印" >7mmtv</a></span>
                                     <span class="genre"><a href="https://supjav.com/zh/?s=${Common.getAvCode(AVID)}+${AVID}" target="_blank" title="需解封印">supjav</a></span>
+                                    <span class="genre"><a href="#" id="jav-preview-video-download">预览视频下载</a></span>
                                 </td>
                             </tr></tbody></table>
                         </div>
                     `);
 
+                    // 预览视频下载（FANZA 预告片）
+                    $('#jav-preview-video-download').off('click.javPreviewVideo').on('click.javPreviewVideo', function (e) {
+                        e.preventDefault();
+                        let btn = this;
+                        if (btn.getAttribute('data-loading') === '1') return;
+                        btn.setAttribute('data-loading', '1');
+                        let oldText = btn.textContent;
+                        btn.textContent = '获取中…';
+                        let restore = function () {
+                            btn.removeAttribute('data-loading');
+                            btn.textContent = oldText;
+                        };
+                        Common.getFanzaPreviewVideo(previewDmmId).then(info => {
+                            if (!info) {
+                                restore();
+                                console.log('未找到预览视频：' + previewDmmId);
+                                Common.notifiy('预览视频下载', '未找到该番号的预览视频', icon);
+                                return;
+                            }
+                            btn.textContent = '下载中…';
+                            return Common.requestBytes(info.url, 'https://video.dmm.co.jp/', 300000, 'video/mp4').then(res => {
+                                restore();
+                                if (!res.loadstuts || !res.bytes || !res.bytes.length) {
+                                    console.log('预览视频下载失败：' + info.url);
+                                    Common.notifiy('预览视频下载失败', '请检查网络或代理后重试', icon);
+                                    return;
+                                }
+                                let headerMime = '';
+                                let m = (res.responseHeaders || '').match(/content-type:\s*([^\r\n;]+)/i);
+                                if (m) headerMime = m[1].trim().toLowerCase();
+                                if (headerMime.indexOf('text/html') === 0) {
+                                    console.log('预览视频下载失败，返回内容不是视频：' + info.url);
+                                    Common.notifiy('预览视频下载失败', '返回内容不是有效视频', icon);
+                                    return;
+                                }
+                                let filename = (Common.getAvCode(AVID) || previewDmmId).replace(/[\\/:*?"<>|]/g, '_') + '_preview.mp4';
+                                let blob = new Blob([res.bytes], { type: 'video/mp4' });
+                                let objectUrl = URL.createObjectURL(blob);
+                                let link = document.createElement('a');
+                                link.href = objectUrl;
+                                link.download = filename;
+                                link.rel = 'noopener';
+                                link.style.display = 'none';
+                                document.body.appendChild(link);
+                                link.click();
+                                setTimeout(() => {
+                                    URL.revokeObjectURL(objectUrl);
+                                    if (link.parentNode) link.parentNode.removeChild(link);
+                                }, 1000);
+                                Common.notifiy('预览视频下载', filename, icon);
+                            });
+                        }).catch(err => {
+                            restore();
+                            console.log('预览视频下载异常：', err);
+                            Common.notifiy('预览视频下载失败', '请稍后重试', icon);
+                        });
+                    });
+
                     //加入dmm评分数据
                     if (imgs.length) {
-                        let dmmId = Common.getDmmId(imgs[0].src);
-                        if (!dmmId) {
-                            dmmId = Common.avIdToDmmId(AVID);
-                        }
-
-                        Common.getDmmData(`https://www.dmm.co.jp/digital/videoa/-/detail/=/cid=${dmmId}/`).then((dmmData) => {
+                        Common.getDmmData(`https://www.dmm.co.jp/digital/videoa/-/detail/=/cid=${previewDmmId}/`).then((dmmData) => {
                             $('#video_review_dmm').html(`
                                 <table><tbody><tr>
                                     <td class="header"><a target="_blank" href="${dmmData.url}">DMM评价:</a></td>

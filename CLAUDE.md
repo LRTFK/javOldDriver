@@ -4,7 +4,7 @@
 
 ## 项目概述
 
-`JavOldDriver-JavLibrary.user.js` 是一个单文件 Tampermonkey（油猴）用户脚本，名称「JAV老司机（JavLibrary版）」，版本 `2026.12.19.7`（日期版本），作者 Hobby，仓库 fork 自 `hobbyfang/javOldDriver`（本仓库 `origin` 为 `LRTFK/javOldDriver`，`upstream` 为原仓库）。脚本使用独立的 `@name`/`@namespace`、更新地址与存储空间（IndexedDB `javlibrary_v3`、GM 键统一 `javlib_` 前缀），可与原版脚本并存且互不覆盖，后续独立维护更新。当前版本**仅支持 JavLibrary 站点**，在 JavLibrary 详情页、列表页、个人图书馆页面注入增强功能：页面重排、无限滚动（瀑布流）、样张放大浮层与 blogjav 封面、磁力链接搜索与 115 离线下载、已阅记录与个人图书馆同步、DMM/JavDB 评分、字幕搜索与下载等。
+`JavOldDriver-JavLibrary.user.js` 是一个单文件 Tampermonkey（油猴）用户脚本，名称「JAV老司机（JavLibrary版）」，版本 `2026.12.19.8`（日期版本），作者 Hobby，仓库 fork 自 `hobbyfang/javOldDriver`（本仓库 `origin` 为 `LRTFK/javOldDriver`，`upstream` 为原仓库）。脚本使用独立的 `@name`/`@namespace`、更新地址与存储空间（IndexedDB `javlibrary_v3`、GM 键统一 `javlib_` 前缀），可与原版脚本并存且互不覆盖，后续独立维护更新。当前版本**仅支持 JavLibrary 站点**，在 JavLibrary 详情页、列表页、个人图书馆页面注入增强功能：页面重排、无限滚动（瀑布流）、样张放大浮层与 blogjav 封面、磁力链接搜索与 115 离线下载、已阅记录与个人图书馆同步、DMM/JavDB 评分、字幕搜索与下载等。
 
 - 无构建步骤、无依赖安装：单个 `.user.js` 文件即产物，直接安装/更新即可生效
 - 第三方运行时依赖通过 `@require` 从 CDN 加载：jQuery 2.2.4、Lovefield 2.1.12（IndexedDB ORM）、SweetAlert2 9.17.2
@@ -32,7 +32,7 @@
   - `PREFERRED_MAGNET_PATTERNS`：磁链版本偏好顺序（`[H265 1080p]` > `[MP4/720p]` > `+++ [FHD]` > `[HD 720p]` > `[FHDC]`），`rankByPreferredMagnetOrder()` 负责稳定排序
   - 默认域名常量：`BTSOW_DOMAIN`、`JAVDB_DOMAIN`、`TORRENTKITTY_DOMAIN`、`MMTV_DOMAIN`
   - 字幕相关常量：迅雷字幕 API、subtitlecat、简繁字对表
-- `Common` 类：配置初始化与设置弹窗、版本比较、GM 请求封装（`request`/`requestBytes`/`requestGM_XHR`）、番号规范化 `getAvCode`、javlib index_cd 解析 `getJavlibIndexCd`、DMM/JavDB 评分抓取、blogjav 封面/预览图获取、已阅缓存、Lovefield schema（`javlibrary_v3` 库 `MyMovie` 表）
+- `Common` 类：配置初始化与设置弹窗、版本比较、GM 请求封装（`request`/`requestBytes`/`requestGM_XHR`）、番号规范化 `getAvCode`、javlib index_cd 解析 `getJavlibIndexCd`、DMM/JavDB 评分抓取、FANZA 预览视频直链获取 `getFanzaPreviewVideo`、blogjav 封面/预览图获取、已阅缓存、Lovefield schema（`javlibrary_v3` 库 `MyMovie` 表）
 - `Subtitle` 类：字幕搜索下载面板（迅雷字幕库 + subtitlecat），简繁识别、格式检测、候选排序、下载保存
 - `Jav` 类：JavLibrary 主脚本与数据同步
   - `javlibaryScript()` —— JavLibrary 详情页 + 列表页 + 个人图书馆同步
@@ -60,7 +60,8 @@
 - 异步向 blogjav 取 1080p 封面与普通封面，按同样式追加到样张行末尾（复用浮层；`alt` 分别为「1080p 封面」「封面」）
 - 页面重排：将 `#video_jacket_info`、`#video_favorite_edit` 移到标题下方左栏（`#hobby_div_left`，最小宽度 60%）
 - 注入「挊」磁链搜索表格（`thirdparty.nong.searchMagnetRun()`）
-- 演员条 `#video_cast` 下方自上而下依次为：「DMM评价」「JAV跳转」（JavStore、JavBus）「在线预览」（missav、blogjav、7mmtv、supjav）「字幕下载」
+- 演员条 `#video_cast` 下方自上而下依次为：「DMM评价」「JAV跳转」（JavStore、JavBus）「在线预览」（missav、blogjav、7mmtv、supjav、预览视频下载）「字幕下载」
+- 「在线预览」行末的「预览视频下载」按钮：从首张样张 URL 提取 `dmmId`（失败用 `avIdToDmmId` 兜底），请求 FANZA GraphQL 取预告片签名直链后通过 `requestBytes` 下载为 `<番号>_preview.mp4`（超时 300 秒）
 - 若存在样张，从首张样张 URL 提取 `dmmId`（失败回退 `avIdToDmmId`）并异步请求 DMM 评分填入「DMM评价」；同时异步请求 JavDB 评分，插入 `#video_favorite_edit` 内与现有内容同行显示
 - `Subtitle.mount` 以 `#video_webplayer` 为锚点，把字幕下载入口插在「在线预览」下方
 - 把「想看」按钮文案改为「放弃了」；去掉标题文字上的超链接
@@ -96,6 +97,11 @@
 ### 站点数据抓取
 - DMM 评分：`getDmmData` 带 `Accept-Language: ja-JP` 与 `cookie: age_check_done=1` 突破地区/年龄限制，解析 `.d-review__average strong` 等
 - JavDB 评分：`getJavDbData` 请求 `https://${javdb_url}/search?f=all&q=...`
+- 预览视频（预告片）来源：FANZA 内部 GraphQL `POST https://api.video.dmm.co.jp/graphql`（仅需 `Content-Type: application/json`），查询 `ppvContent(id: <dmm cid>) { sample2DMovie { highestMovieUrl } sampleVRMovie { highestMovieUrl } }`，返回带签名的 MP4 直链（域名 `tencc3001.dmm.co.jp`，非日本 IP 直连返回 403，需代理）。JavDB 预告片需登录且为 HLS，JavBus/blogjav 无视频直链，故不采用
+
+### 网络访问与代理
+- 调研或验证时若目标站点无法访问（Cloudflare/DMM 地区限制等），先尝试本地代理 `http://127.0.0.1:7890`（如 `curl -x http://127.0.0.1:7890 <url>`）；脚本内 `SUBTITLE_PROXY_HINT = '127.0.0.1:7890'` 与此一致
+- 实测直连不通、经该代理可访问的站点：JavDB、DMM/FANZA（`api.video.dmm.co.jp`、`tencc3001.dmm.co.jp`）、7mmtv、supjav、missav；blogjav 直连与代理均可访问
 
 ## 配置项（GM 存储）
 
