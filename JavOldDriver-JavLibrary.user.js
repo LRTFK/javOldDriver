@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV老司机（JavLibrary版）
 // @namespace    https://github.com/LRTFK/javOldDriver
-// @version      2026.12.19.1
+// @version      2026.12.19.2
 // @supportURL   https://github.com/LRTFK/javOldDriver/issues
 // @source       https://github.com/LRTFK/javOldDriver
 // @updateURL    https://raw.githubusercontent.com/LRTFK/javOldDriver/feature/javlibrary-fork/JavOldDriver-JavLibrary.user.js
@@ -55,6 +55,7 @@
 // 已知问题：javlib加了Cloudflare防御，目前更新版本利用新网址列表功能已经复活8成以上，代价是2秒左右刷新一个列表的番号。目前只能这样了。
 //          如有更优方案，可留言反馈。另外blogjav站已经能访问了，但新番号基本无预览图了，就做一个备用预览大图源吧。
 
+// 2026.12.19.2 详情页「字幕下载」入口调整到「在线预览」下方。
 // 2026.12.19.1 blogjav 预览图获取改为优先站内搜索，移除 Bing 查询。
 // 2026.12.19 脚本更名为「JAV老司机（JavLibrary版）」，独立版本号、更新渠道与存储空间（IndexedDB javlibrary_v3、GM 键 javlib_ 前缀），与原版脚本并存且互不覆盖。
 // v3.11.5 在线预览新增 blogjav 对应作品链接。
@@ -2836,11 +2837,11 @@
                         $('#video_review_javdb').remove();
                     });
 
-                    // 字幕下载入口（JAV跳转下方）
+                    // 字幕下载入口（在线预览下方）
                     Subtitle.mount(AVID, {
                         style: 'javlib',
                         anchors: [
-                            { selector: '#javweb_jump', position: 'after' }
+                            { selector: '#video_webplayer', position: 'after' }
                         ]
                     });
 

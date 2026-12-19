@@ -4,7 +4,7 @@
 
 ## 项目概述
 
-`JavOldDriver-JavLibrary.user.js` 是一个单文件 Tampermonkey（油猴）用户脚本，名称「JAV老司机（JavLibrary版）」，版本 `2026.12.19.1`（日期版本），作者 Hobby，仓库 fork 自 `hobbyfang/javOldDriver`（本仓库 `origin` 为 `LRTFK/javOldDriver`，`upstream` 为原仓库）。脚本使用独立的 `@name`/`@namespace`、更新地址与存储空间（IndexedDB `javlibrary_v3`、GM 键统一 `javlib_` 前缀），可与原版脚本并存且互不覆盖，后续独立维护更新。当前版本**仅支持 JavLibrary 站点**，在 JavLibrary 详情页、列表页、个人图书馆页面注入增强功能：页面重排、无限滚动（瀑布流）、样张放大浮层与 blogjav 封面、磁力链接搜索与 115 离线下载、已阅记录与个人图书馆同步、DMM/JavDB 评分、字幕搜索与下载等。
+`JavOldDriver-JavLibrary.user.js` 是一个单文件 Tampermonkey（油猴）用户脚本，名称「JAV老司机（JavLibrary版）」，版本 `2026.12.19.2`（日期版本），作者 Hobby，仓库 fork 自 `hobbyfang/javOldDriver`（本仓库 `origin` 为 `LRTFK/javOldDriver`，`upstream` 为原仓库）。脚本使用独立的 `@name`/`@namespace`、更新地址与存储空间（IndexedDB `javlibrary_v3`、GM 键统一 `javlib_` 前缀），可与原版脚本并存且互不覆盖，后续独立维护更新。当前版本**仅支持 JavLibrary 站点**，在 JavLibrary 详情页、列表页、个人图书馆页面注入增强功能：页面重排、无限滚动（瀑布流）、样张放大浮层与 blogjav 封面、磁力链接搜索与 115 离线下载、已阅记录与个人图书馆同步、DMM/JavDB 评分、字幕搜索与下载等。
 
 - 无构建步骤、无依赖安装：单个 `.user.js` 文件即产物，直接安装/更新即可生效
 - 第三方运行时依赖通过 `@require` 从 CDN 加载：jQuery 2.2.4、Lovefield 2.1.12（IndexedDB ORM）、SweetAlert2 9.17.2
@@ -62,9 +62,9 @@
 - 异步向 blogjav 取 1080p 封面与普通封面，按同样式追加到样张行末尾（复用浮层；`alt` 分别为「1080p 封面」「封面」）
 - 页面重排：将 `#video_jacket_info`、`#video_favorite_edit` 移到标题下方左栏（`#hobby_div_left`，最小宽度 60%）
 - 注入「挊」磁链搜索表格（`thirdparty.nong.searchMagnetRun()`）
-- 演员条 `#video_cast` 下方自上而下依次为：「DMM评价」「javdb评价」「JAV跳转」（JavStore、JavBus）「字幕下载」「在线预览」（missav、blogjav、7mmtv、supjav）
+- 演员条 `#video_cast` 下方自上而下依次为：「DMM评价」「javdb评价」「JAV跳转」（JavStore、JavBus）「在线预览」（missav、blogjav、7mmtv、supjav）「字幕下载」
 - 若存在样张，从首张样张 URL 提取 `dmmId`（失败回退 `avIdToDmmId`）并异步请求 DMM 评分填入「DMM评价」；同时异步请求 JavDB 评分填入「javdb评价」
-- `Subtitle.mount` 以 `#javweb_jump` 为锚点，把字幕下载入口插在「JAV跳转」下方
+- `Subtitle.mount` 以 `#video_webplayer` 为锚点，把字幕下载入口插在「在线预览」下方
 - 把「想看」按钮文案改为「放弃了」；去掉标题文字上的超链接
 
 ### 列表页
