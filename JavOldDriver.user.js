@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV老司机
 // @namespace    https://sleazyfork.org/zh-CN/users/25794
-// @version      3.11.1
+// @version      3.11.5
 // @supportURL   https://sleazyfork.org/zh-CN/scripts/25781/feedback
 // @source       https://github.com/hobbyfang/javOldDriver
 // @description  JAV老司机（JavLibrary 专用）。拥有高效浏览Jav的页面排版，JAV高清预览大图，JAV列表无限滚动自动加载，合成“挊”的自动获取JAV磁链接，一键自动115离线下载，番号详情页一键搜索/保存中文字幕。。。。没时间解释了，快上车！
@@ -53,7 +53,9 @@
 // 已知问题：javlib加了Cloudflare防御，目前更新版本利用新网址列表功能已经复活8成以上，代价是2秒左右刷新一个列表的番号。目前只能这样了。
 //          如有更优方案，可留言反馈。另外blogjav站已经能访问了，但新番号基本无预览图了，就做一个备用预览大图源吧。
 
+// v3.11.5 在线预览新增 blogjav 对应作品链接。
 // v3.11.3 样张放大浮层新增「下载」按钮，按实际图片格式保存当前大图。
+// v3.11.2 详情页评分/跳转/预览/字幕入口统一改为演员条下方自上而下依次排布。
 // v3.11.1 移除115/夸克网盘查重及详情页自动写入已阅记录功能。
 // v3.11.0 仅保留 JavLibrary 站点功能，移除其他站点脚本、入口与相关配置。
 // v3.10.1 javlib 样张行追加 blogjav 普通封面（如 PRED-913.jpg），与 1080p 封面同款式。
@@ -783,7 +785,7 @@
         /**
          * 根据番号从blogjav获取封面与预览图Url
          * @param {string} avid av唯一码
-         * @returns {Promise} { hdCover, cover, lastSample }，每项为图片Url或null
+         * @returns {Promise} { hdCover, cover, lastSample, articleUrl }，每项为图片Url或null
          */
         static getBlogJavPreviewImages(avid) {
             // 解析 blogjav 文章内的预览图（兼容 pixhost / imagetwist / javfree 等图床）
@@ -825,6 +827,7 @@
                     let doc = Common.parsetext(result.responseText);
                     let imgs = parseImgs(doc);
                     if (imgs && (imgs.hdCover || imgs.cover)) console.log("blogjav获取的图片地址:" + (imgs.hdCover || imgs.cover));
+                    if (imgs) imgs.articleUrl = result.finalUrl || url;
                     return imgs;
                 });
             }
@@ -2783,10 +2786,6 @@
                         openPreview(a.href);
                     }, true);
 
-                    //加入坐标div，辅助插入元素
-                    $('#video_genres').before(`<div id="zuobiao" class="item"></div>`);
-                    let $div_zuobiao = $('#zuobiao');
-
                     console.log("番号输出:" + AVID);
                     // 页面重排（不再单独插入预览大图）
                     let divEle = $("div[id='video_title']")[0];
@@ -2823,10 +2822,40 @@
                         };
                         appendExtraImg(imgs.hdCover || imgs.lastSample, '1080p 封面');
                         appendExtraImg(imgs.cover, '封面');
+                        if (imgs.articleUrl) $('#linkBlogJav').attr('href', imgs.articleUrl);
                     });
 
                     // 挊
                     thirdparty.nong.searchMagnetRun();
+
+                    // 演员条下方依次排布：DMM评价、javdb评价、JAV跳转、在线预览
+                    let $div_video_cast = $('#video_cast');
+                    $div_video_cast.after(`
+                        <div id="video_review_dmm" class="item"></div>
+                        <div id="video_review_javdb" class="item"></div>
+                        <div id="javweb_jump" class="item">
+                            <table><tbody><tr>
+                                <td class="header">JAV跳转:</td>
+                                <td id="linkJump">
+                                    <span class="genre"><a href="https://${GM_getValue('javbus_url')}/${AVID}" target="_blank">JavBus</a></span>
+                                </td>
+                            </tr></tbody></table>
+                        </div>
+                        <div id="video_webplayer" class="item">
+                            <table><tbody><tr>
+                                <td class="header">在线预览:</td>
+                                <td>
+                                    <span class="genre"><a href="https://missav.com/cn/${AVID}" target="_blank" title="需解封印" >missav</a></span>
+                                    <span class="genre"><a id="linkBlogJav" href="https://blogjav.net/?s=${Common.getBlogJavSearchVal(AVID)}" target="_blank">blogjav</a></span>
+                                    <span class="genre"><a href="https://${MMTV_DOMAIN}/zh/censored_search/all/${AVID}/1.html" target="_blank" title="需解封印" >7mmtv</a></span>
+                                    <span class="genre"><a href="https://supjav.com/zh/?s=${Common.getAvCode(AVID)}+${AVID}" target="_blank" title="需解封印">supjav</a></span>
+                                </td>
+                            </tr></tbody></table>
+                        </div>
+                    `);
+                    // javstoreLink
+                    let $span = $(`<span class="genre"><a href="javascript:void(0);">JavStore</a></span>`);
+                    $('#linkJump').prepend(Common.javstoreLinkMousedown($span, AVID));
 
                     //加入dmm评分数据
                     if (imgs.length) {
@@ -2836,73 +2865,37 @@
                         }
 
                         Common.getDmmData(`https://www.dmm.co.jp/digital/videoa/-/detail/=/cid=${dmmId}/`).then((dmmData) => {
-                            $div_zuobiao.before(addLinkHtml(dmmData));
-
-                            function addLinkHtml(dmmData) {
-                                return `
-                                    <div id="video_review_dmm" class="item">
-                                        <table><tbody><tr>
-                                            <td class="header"><a target="_blank" href="${dmmData.url}">DMM评价:</a></td>
-                                            <td><span class="text">${dmmData.score.replace("点", "分")}</span>, ${dmmData.user_num}人评, ${dmmData.collect_num}收藏</td>
-                                        </tr></tbody></table>
-                                    </div>
-                                `;
-                            }
+                            $('#video_review_dmm').html(`
+                                <table><tbody><tr>
+                                    <td class="header"><a target="_blank" href="${dmmData.url}">DMM评价:</a></td>
+                                    <td><span class="text">${dmmData.score.replace("点", "分")}</span>, ${dmmData.user_num}人评, ${dmmData.collect_num}收藏</td>
+                                </tr></tbody></table>
+                            `);
                         });
+                    } else {
+                        $('#video_review_dmm').remove();
                     }
 
                     //加入javdb评分数据
                     let p3 = Common.getJavDbData(Common.getAvCode(AVID));
                     p3.then((javdbData) => {
                         let score = javdbData.score.trim().replace("由", "").replace("人評價", "人评");
-                        $div_zuobiao.after(`
-                            <div id="video_review_javdb" class="item">
-                                <table><tbody><tr>
-                                    <td class="header"><a target="_blank" href="${javdbData.url}">javdb评价:</a></td>
-                                    <td><span class="text">${score}</td>
-                                </tr></tbody></table>
-                            </div>
+                        $('#video_review_javdb').html(`
+                            <table><tbody><tr>
+                                <td class="header"><a target="_blank" href="${javdbData.url}">javdb评价:</a></td>
+                                <td><span class="text">${score}</span></td>
+                            </tr></tbody></table>
                         `);
-                    }).catch(errMsg => { console.log(errMsg); });
+                    }).catch(errMsg => {
+                        console.log(errMsg);
+                        $('#video_review_javdb').remove();
+                    });
 
-                    let $div_video_cast = $('#video_cast');
-                    //加入Jav跳转
-                    $div_video_cast.after(`
-                        <div id="javweb_jump" class="item">
-                            <table><tbody><tr>
-                                <td class="header">JAV跳转:</td>
-                                <td id="linkJump">
-                                    <span class="genre"><a href="https://${GM_getValue('javbus_url')}/${AVID}" target="_blank">JavBus</a></span>
-                                </td>
-                            </tr></tbody></table>
-                        </div>
-                    `);
-                    // javstoreLink
-                    let $span = $(`<span class="genre"><a href="javascript:void(0);">JavStore</a></span>`);
-                    $('#linkJump').prepend(Common.javstoreLinkMousedown($span, AVID));
-
-
-                    //加入在线预览跳转
-                    $div_video_cast.after(`
-                        <div id="video_webplayer" class="item">
-                            <table><tbody><tr>
-                                <td class="header">在线预览:</td>
-                                <td>
-                                    <span class="genre"><a href="https://missav.com/cn/${AVID}" target="_blank" title="需解封印" >missav</a></span>
-                                    <span class="genre"><a href="https://${MMTV_DOMAIN}/zh/censored_search/all/${AVID}/1.html" target="_blank" title="需解封印" >7mmtv</a></span>
-                                    <span class="genre"><a href="https://supjav.com/zh/?s=${Common.getAvCode(AVID)}+${AVID}" target="_blank" title="需解封印">supjav</a></span>
-                                </td>
-                            </tr></tbody></table>
-                        </div>
-                    `);
-
-                    // 字幕下载入口
+                    // 字幕下载入口（JAV跳转下方）
                     Subtitle.mount(AVID, {
                         style: 'javlib',
                         anchors: [
-                            { selector: '#video_webplayer', position: 'after' },
-                            { selector: '#javweb_jump', position: 'after' },
-                            { selector: '#video_cast', position: 'after' }
+                            { selector: '#javweb_jump', position: 'after' }
                         ]
                     });
 
