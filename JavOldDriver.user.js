@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV老司机
 // @namespace    https://sleazyfork.org/zh-CN/users/25794
-// @version      3.8.9
+// @version      3.9.0
 // @supportURL   https://sleazyfork.org/zh-CN/scripts/25781/feedback
 // @source       https://github.com/hobbyfang/javOldDriver
 // @description  JAV老司机神器,支持各Jav老司机站点。拥有高效浏览Jav的页面排版，JAV高清预览大图，JAV列表无限滚动自动加载，合成“挊”的自动获取JAV磁链接，一键自动115离线下载。。。。没时间解释了，快上车！
@@ -78,6 +78,7 @@
 // 已知问题：javlib加了Cloudflare防御，目前更新版本利用新网址列表功能已经复活8成以上，代价是2秒左右刷新一个列表的番号。目前只能这样了。
 //          如有更优方案，可留言反馈。另外blogjav站已经能访问了，但新番号基本无预览图了，就做一个备用预览大图源吧。
 
+// v3.9.0  磁链渠道默认NYAA优先，磁链按版本偏好排序（MP4/720p > +++[FHD] > H265 1080p > HD 720p > FHDC），磁链标题显示长度增加到60字符。
 // v3.8.9  优化预览图加载顺序，优化预览图加载问题。
 // v3.8.8  修复javlib加了Cloudflare防御导致列表功能失效问题。
 // v3.8.7  修复部分页面预览图失效的问题。javlib新增了FC2菜单跳转（onejav）。
@@ -141,7 +142,38 @@
     const TORRENTKITTY_DOMAIN = 'www.torrentkitty.one';
     const MMTV_DOMAIN = '7mmtv.sx';
     const JAVLIB_DOMAIN = 'r86m.com';
-    
+
+    // 磁链版本偏好：站点标题格式不稳定（如 [HD 720p] / [HD/720p] / HD720p），用正则兼容分隔符。
+    // 优先级：默认 [H265 1080p] > [MP4/720p] > +++ [FHD] > [HD 720p] > [FHDC]
+    const PREFERRED_MAGNET_PATTERNS = [
+        /H\.?265[\s\/\-_]*1080p/i,
+        /MP4\s*[\/\-_ ]\s*720p/i,
+        /\+{3}\s*\[?\s*FHD(?![A-Z0-9])/i,
+        /\bHD[\s\/\-_]*720p/i,
+        /FHDC/i,
+    ];
+
+    /**
+     * 按版本偏好稳定排序：命中的按 PREFERRED_MAGNET_PATTERNS 顺序靠前，
+     * 未命中的保持站点原始顺序并排在最后。
+     */
+    function rankByPreferredMagnetOrder(list) {
+        return list
+            .map((item, index) => {
+                let title = String(item.title || '');
+                let rank = PREFERRED_MAGNET_PATTERNS.length;
+                for (let i = 0; i < PREFERRED_MAGNET_PATTERNS.length; i++) {
+                    if (PREFERRED_MAGNET_PATTERNS[i].test(title)) {
+                        rank = i;
+                        break;
+                    }
+                }
+                return { item, rank, index };
+            })
+            .sort((a, b) => a.rank - b.rank || a.index - b.index)
+            .map(x => x.item);
+    }
+
     // 115用户ID
     let jav_userID = GM_getValue('jav_user_id', 0);
     // icon图标
@@ -281,6 +313,11 @@
             if (isNewVersion || GM_getValue('avsox_url', undefined) === undefined) {
                 GM_setValue('avsox_url', 'avsox.click');
             }
+            // 首次升级时把磁链搜索渠道默认切换到 NYAA（只执行一次）
+            if (GM_getValue('nyaa_first', 1) !== 0 && !GM_getValue('javOldDriver_nyaa_migrated', false)) {
+                GM_setValue('search_index', GM_getValue('nyaa_url'));
+                GM_setValue('javOldDriver_nyaa_migrated', true);
+            }
             GM_setValue("javOldDriver_version", GM_info.script.version);
 
             GM_registerMenuCommand('设置', () => { Common.openSystemConfig() });
@@ -292,9 +329,13 @@
                 GM_setValue('scroll_status', 1);
                 scroll_true = "checked";
             }
+            let nyaa_first_true = GM_getValue('nyaa_first', 1) !== 0 ? 'checked' : '';
+            let preferred_sort_true = GM_getValue('preferred_sort', 1) !== 0 ? 'checked' : '';
 
             let dom = `<div>
                        <label class="tm-setting">jav各站开启瀑布流(自动加载下一页)<input type="checkbox" id="scroll_true" ${scroll_true} class="tm-checkbox"></label>
+                       <label class="tm-setting">磁链搜索NYAA优先<input type="checkbox" id="nyaa_first" ${nyaa_first_true} class="tm-checkbox"></label>
+                       <label class="tm-setting">磁链按版本偏好排序<input type="checkbox" id="preferred_sort" ${preferred_sort_true} class="tm-checkbox"></label>
                     <label class="tm-setting">javdb网址<input type="text" id="javdb_url" class="tm-text" value="${GM_getValue('javdb_url')}"></label>
                        <label class="tm-setting">btsow网址<input type="text" id="btsow_url" class="tm-text" value="${GM_getValue('btsow_url')}"></label>
                        <label class="tm-setting">btdig网址<input type="text" id="btdig_url" class="tm-text" value="${GM_getValue('btdig_url')}"></label>
@@ -324,6 +365,11 @@
                     GM_setValue('javlib_url', $('#javlib_url').val());
                     GM_setValue('javbus_url', $('#javbus_url').val());
                     GM_setValue('avsox_url', $('#avsox_url').val());
+                    GM_setValue('nyaa_first', $('#nyaa_first')[0].checked ? 1 : 0);
+                    GM_setValue('preferred_sort', $('#preferred_sort')[0].checked ? 1 : 0);
+                    if ($('#nyaa_first')[0].checked) {
+                        GM_setValue('search_index', GM_getValue('nyaa_url'));
+                    }
                     history.go(0);
                 }
             })
@@ -2805,6 +2851,15 @@
         })(),
         // 挊
         nong: {
+            // 磁链搜索渠道顺序：NYAA 优先（可在设置中关闭）
+            site_keys: () => {
+                let keys = Object.keys(thirdparty.nong.resource_sites);
+                let nyaa = GM_getValue('nyaa_url');
+                if (GM_getValue('nyaa_first', 1) !== 0 && keys.indexOf(nyaa) >= 0) {
+                    keys = [nyaa].concat(keys.filter(k => k !== nyaa));
+                }
+                return keys;
+            },
             main: {
                 //av信息查询类
                 //avsox|avmoo
@@ -3061,11 +3116,11 @@
                     return i;
                 },
                 cur_engine: (kw, callback) => {
-                    let ops = Object.keys(thirdparty.nong.resource_sites);
+                    let ops = thirdparty.nong.site_keys();
                     let z = thirdparty.nong.resource_sites[GM_getValue('search_index', ops[0])];
                     if (!z) {
                         //alert("search engine not found");
-                        GM_setValue('search_index', Object.keys(thirdparty.nong.resource_sites)[0]);
+                        GM_setValue('search_index', thirdparty.nong.site_keys()[0]);
                         z = thirdparty.nong.resource_sites[GM_getValue('search_index')];
                     }
                     return z(kw, callback);
@@ -3088,7 +3143,7 @@
                             var b = thirdparty.nong.magnet_table.template.head.cloneNode(true);
                             if (i === 0) {
                                 var select = document.createElement("select");
-                                var ops = Object.keys(thirdparty.nong.resource_sites); // todo 181225
+                                var ops = thirdparty.nong.site_keys(); // todo 181225
                                 var cur_index = GM_getValue("search_index", ops[0]);
                                 for (var j = 0; j < ops.length; j++) {
                                     var op = document.createElement("option");
@@ -3167,7 +3222,7 @@
                     },
                     create_info: (title, maglink) => {
                         var a = thirdparty.nong.magnet_table.template.info.cloneNode(true);
-                        a.firstChild.textContent = title.length < 20 ? title : title.substr(0, 20) + '...';
+                        a.firstChild.textContent = title.length <= 60 ? title : title.substr(0, 60) + '...';
                         a.firstChild.href = maglink;
                         a.title = title;
                         return a;
@@ -3254,6 +3309,9 @@
                 },
                 updata_table: (src, data, type) => {
                     if (type == 'full') {
+                        if (GM_getValue('preferred_sort', 1) !== 0) {
+                            data = rankByPreferredMagnetOrder(data);
+                        }
                         var tab = $('#nong-table-new')[0];
                         tab.removeChild(tab.querySelector("#notice").parentElement);
                         for (var i = 0; i < data.length; i++) {
@@ -3396,7 +3454,7 @@
                                 });
 
                                 if (GM_getValue('search_index', null) === null) {
-                                    GM_setValue('search_index', Object.keys(thirdparty.nong.resource_sites)[0]);
+                                    GM_setValue('search_index', thirdparty.nong.site_keys()[0]);
                                 }
                                 thirdparty.nong.search_engines.cur_engine(main.cur_vid, (src, data) => { //callback
                                     if (data.length === 0) {
