@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV老司机（JavLibrary版）
 // @namespace    https://github.com/LRTFK/javOldDriver
-// @version      2026.12.19.6
+// @version      2026.12.19.7
 // @supportURL   https://github.com/LRTFK/javOldDriver/issues
 // @source       https://github.com/LRTFK/javOldDriver
 // @updateURL    https://raw.githubusercontent.com/LRTFK/javOldDriver/feature/javlibrary-fork/JavOldDriver-JavLibrary.user.js
@@ -52,6 +52,7 @@
 // 已知问题：javlib加了Cloudflare防御，目前更新版本利用新网址列表功能已经复活8成以上，代价是2秒左右刷新一个列表的番号。目前只能这样了。
 //          如有更优方案，可留言反馈。另外blogjav站已经能访问了，但新番号基本无预览图了，就做一个备用预览大图源吧。
 
+// 2026.12.19.7 详情页「javdb评价」移入 video_favorite_edit 内，与现有内容同行显示。
 // 2026.12.19.6 移除已失效的 o83h.com、r86m.com 域名匹配，列表详情补全改用当前访问域名。
 // 2026.12.19.5 样张浮层下载改为按源文件扩展名请求原始格式并保留源文件名，避免被服务端转成 WebP。
 // 2026.12.19.4 blogjav 在线预览改为固定拼接站内搜索 URL 直接新标签打开，不再异步改写链接地址。
@@ -2729,11 +2730,10 @@
                     // 挊
                     thirdparty.nong.searchMagnetRun();
 
-                    // 演员条下方依次排布：DMM评价、javdb评价、JAV跳转、在线预览
+                    // 演员条下方依次排布：DMM评价、JAV跳转、在线预览
                     let $div_video_cast = $('#video_cast');
                     $div_video_cast.after(`
                         <div id="video_review_dmm" class="item"></div>
-                        <div id="video_review_javdb" class="item"></div>
                         <div id="javweb_jump" class="item">
                             <table><tbody><tr>
                                 <td class="header">JAV跳转:</td>
@@ -2775,16 +2775,19 @@
                         $('#video_review_dmm').remove();
                     }
 
-                    //加入javdb评分数据
+                    //加入javdb评分数据（插入 video_favorite_edit 内，与现有内容同行）
                     let p3 = Common.getJavDbData(Common.getAvCode(AVID));
                     p3.then((javdbData) => {
                         let score = javdbData.score.trim().replace("由", "").replace("人評價", "人评");
-                        $('#video_review_javdb').html(`
-                            <table><tbody><tr>
-                                <td class="header"><a target="_blank" href="${javdbData.url}">javdb评价:</a></td>
-                                <td><span class="text">${score}</span></td>
-                            </tr></tbody></table>
-                        `);
+                        let ratingHtml = `<a target="_blank" href="${javdbData.url}">javdb评价:</a> <span class="text">${score}</span>`;
+                        let $fav = $('#video_favorite_edit');
+                        if (!$fav.length) return;
+                        let $tr = $fav.find('tr').first();
+                        if ($tr.length) {
+                            $tr.append(`<td id="video_review_javdb" style="padding-left:12px;white-space:nowrap;">${ratingHtml}</td>`);
+                        } else {
+                            $fav.append(`<span id="video_review_javdb" style="display:inline-block;margin-left:12px;white-space:nowrap;vertical-align:middle;">${ratingHtml}</span>`);
+                        }
                     }).catch(errMsg => {
                         console.log(errMsg);
                         $('#video_review_javdb').remove();
