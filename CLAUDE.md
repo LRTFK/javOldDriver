@@ -4,7 +4,7 @@
 
 ## 项目概述
 
-`JavOldDriver-JavLibrary.user.js` 是一个单文件 Tampermonkey（油猴）用户脚本，名称「JAV老司机（JavLibrary版）」，版本 `2026.12.19`（日期版本），作者 Hobby，仓库 fork 自 `hobbyfang/javOldDriver`（本仓库 `origin` 为 `LRTFK/javOldDriver`，`upstream` 为原仓库）。脚本使用独立的 `@name`/`@namespace`、更新地址与存储空间（IndexedDB `javlibrary_v3`、GM 键统一 `javlib_` 前缀），可与原版脚本并存且互不覆盖，后续独立维护更新。当前版本**仅支持 JavLibrary 站点**，在 JavLibrary 详情页、列表页、个人图书馆页面注入增强功能：页面重排、无限滚动（瀑布流）、样张放大浮层与 blogjav 封面、磁力链接搜索与 115 离线下载、已阅记录与个人图书馆同步、DMM/JavDB 评分、字幕搜索与下载等。
+`JavOldDriver-JavLibrary.user.js` 是一个单文件 Tampermonkey（油猴）用户脚本，名称「JAV老司机（JavLibrary版）」，版本 `2026.12.19.1`（日期版本），作者 Hobby，仓库 fork 自 `hobbyfang/javOldDriver`（本仓库 `origin` 为 `LRTFK/javOldDriver`，`upstream` 为原仓库）。脚本使用独立的 `@name`/`@namespace`、更新地址与存储空间（IndexedDB `javlibrary_v3`、GM 键统一 `javlib_` 前缀），可与原版脚本并存且互不覆盖，后续独立维护更新。当前版本**仅支持 JavLibrary 站点**，在 JavLibrary 详情页、列表页、个人图书馆页面注入增强功能：页面重排、无限滚动（瀑布流）、样张放大浮层与 blogjav 封面、磁力链接搜索与 115 离线下载、已阅记录与个人图书馆同步、DMM/JavDB 评分、字幕搜索与下载等。
 
 - 无构建步骤、无依赖安装：单个 `.user.js` 文件即产物，直接安装/更新即可生效
 - 第三方运行时依赖通过 `@require` 从 CDN 加载：jQuery 2.2.4、Lovefield 2.1.12（IndexedDB ORM）、SweetAlert2 9.17.2
@@ -91,7 +91,7 @@
 - 下载走 `requestBytes`，校验大小（≤5MB）、格式、中文特征后通过 blob 保存
 
 ### 预览图与封面
-- `Common.getBlogJavPreviewImages(avid)` 通过 Bing 搜索 blogjav.net，失败回退站内搜索，解析文章内图片，一次返回 `{ hdCover, cover, lastSample, articleUrl }`
+- `Common.getBlogJavPreviewImages(avid)` 直接使用 blogjav.net 站内搜索（`/?s=<番号>`）定位文章，解析文章内图片，一次返回 `{ hdCover, cover, lastSample, articleUrl }`
 - 解析兼容 pixhost / imagetwist / javfree，`normalize` 转换缩略图地址为大图
 - `sampleLinkRe` 在捕获阶段拦截指向 DMM/javfree 的外链点击，防止跳转
 
@@ -113,7 +113,7 @@
 
 ## 修改注意事项
 
-- 新增/修改版本时：更新头部 `@version`（日期版本格式 `YYYY.MM.DD`）、补充版本日志注释（格式 `// YYYY.MM.DD 说明`，历史 vX.Y.Z 日志保留）
+- 新增/修改版本时：更新头部 `@version`（日期版本格式 `YYYY.MM.DD`，同日多次更新可追加 `.N`，如 `2026.12.19.1`）、补充版本日志注释（格式 `// YYYY.MM.DD[.N] 说明`，历史 vX.Y.Z 日志保留）
 - 保持与周围代码一致的 ES6 + jQuery 风格（4 空格缩进）
 - 全局存在对 `document.title` 的匹配依赖；部分选择器（如 `#video_id`、`.previewthumbs`、`.header` 等）随站点改版易失效，修改时优先使用兼容回退
 - 调试时可在浏览器控制台查看大量 `console.log` 输出（请求 URL、番号、解析结果）

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV老司机（JavLibrary版）
 // @namespace    https://github.com/LRTFK/javOldDriver
-// @version      2026.12.19
+// @version      2026.12.19.1
 // @supportURL   https://github.com/LRTFK/javOldDriver/issues
 // @source       https://github.com/LRTFK/javOldDriver
 // @updateURL    https://raw.githubusercontent.com/LRTFK/javOldDriver/feature/javlibrary-fork/JavOldDriver-JavLibrary.user.js
@@ -55,6 +55,7 @@
 // 已知问题：javlib加了Cloudflare防御，目前更新版本利用新网址列表功能已经复活8成以上，代价是2秒左右刷新一个列表的番号。目前只能这样了。
 //          如有更优方案，可留言反馈。另外blogjav站已经能访问了，但新番号基本无预览图了，就做一个备用预览大图源吧。
 
+// 2026.12.19.1 blogjav 预览图获取改为优先站内搜索，移除 Bing 查询。
 // 2026.12.19 脚本更名为「JAV老司机（JavLibrary版）」，独立版本号、更新渠道与存储空间（IndexedDB javlibrary_v3、GM 键 javlib_ 前缀），与原版脚本并存且互不覆盖。
 // v3.11.5 在线预览新增 blogjav 对应作品链接。
 // v3.11.4 missav 域名更新为 missav.ai；适配 JavStore 新搜索接口与页面结构。
@@ -839,7 +840,7 @@
             function fetchArticle(url) {
                 return Common.request(url, "https://pixhost.to/", 15000).then((result) => {
                     if (!result.loadstuts) return null;
-                    // Bing 可能返回无关站点，只解析 blogjav 页面
+                    // 只解析 blogjav 页面，避免请求被重定向到无关站点
                     if (result.finalUrl && result.finalUrl.search(/blogjav\.net/i) < 0) return null;
                     let doc = Common.parsetext(result.responseText);
                     let imgs = parseImgs(doc);
@@ -865,81 +866,8 @@
                     return null;
                 });
             }
-            //请求搜索blogjav.net的番号
-            return Common.searchBing(Common.getBlogJavSearchVal(avid),"blogjav.net","&mkt=zh-TW")
-            // .then(a => {
-            //     if (a) {
-            //         return Promise.resolve(a);
-            //     } else {
-            //         return Common.request(`https://blogjav.net/?s=${Common.getBlogJavSearchVal(avid)}`, "", 15000).then((result) => {
-            //             if (!result.loadstuts) {
-            //                 console.log("从blogjav查找番号出错");
-            //                 return null;
-            //             }
-            //             var doc = Common.parsetext(result.responseText);
-            //             let a_array = $(doc).find(".entry-title a");
-            //             let a = null;
-            //             console.log("avid:" + avid);
-            //             //如果找到全高清大图优先获取全高清的
-            //             for (let i = 0; i < a_array.length; i++) {
-            //                 if (i == 5) break;
-            //                 // 筛选匹配的番号数据  mium-999 => 正则/mium.*999/gi
-            //                 let reg = RegExp(avid.replace(/-/g, ".*"), "gi");
-            //                 if (a_array[i].innerHTML.search(reg) > 0) {
-            //                     if (!a) a = a_array[i];
-            //                     var fhd_idx = a_array[i].innerHTML.search(/FHD/i);
-            //                     if (fhd_idx > 0) {
-            //                         a = a_array[i];
-            //                         break;
-            //                     }
-            //                 }
-            //             };
-            //             return Promise.resolve(a);
-            //         });
-            //     }
-            //})
-            .then(url => {
-                if (!url || url.length === 0) return null;
-                return fetchArticle(url);
-            }).then(imgs => {
-                if (imgs) return imgs;
-                // Bing 可能索引到已改名的 404 地址，回退到 blogjav 站内搜索
-                return searchBlogJavSite();
-            });
-        }
-        /**
-         *
-         * @param {string} key
-         * @param {string} site
-         * @returns {Promise}  Promise内实现异步返回参数url
-         */
-        static searchBing(key,site,other) {
-            return Common.request(`https://www.bing.com/search?q=site:${site}+${key}${other}`, "", 3000).then((result) => {
-                if (!result.loadstuts) {
-                    console.log(`从bing查找${site}番号出错`);
-                    return Promise.resolve("");
-                }
-                var doc = Common.parsetext(result.responseText);
-                let a_array = $(doc).find("#b_results .b_algo h2 a"); //$(doc).find("#rso span a");google
-                let url = "",b = true;
-                //如果找到全高清大图优先获取全高清的
-                for (let i = 0; i < a_array.length; i++) {
-                    if (i == 5)
-                        break;
-                    // 筛选匹配的番号数据  mium-999 => 正则/mium.*999/gi
-                    let reg = RegExp(key.replace(/\+/g, ".*").replace(/-/g, ".*"), "gi");
-                    if (a_array[i].innerHTML.search(reg) >= 0) {
-                        if (url.length == 0) url = a_array[i].href;
-                        var search_idx = a_array[i].innerHTML.search(/Uncensored|FHD|4K|Mosaic/i);
-                        // 是否更新的链接，针对javstore
-                        if((/(javstore)/g).test(site) && parseInt(a_array[i].href.match(/\d+/)[0]) < parseInt(url.match(/\d+/)[0])) b = false ;
-                        if ( b && search_idx >= 0) {
-                            url = a_array[i].href;
-                        }
-                    }
-                };
-                return new Promise(resolve => { resolve(url)});
-            });
+            // 直接走 blogjav 站内搜索，不再请求 Bing
+            return searchBlogJavSite();
         }
 
         /**
