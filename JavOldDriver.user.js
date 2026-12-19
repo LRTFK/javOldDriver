@@ -2845,7 +2845,7 @@
                             <table><tbody><tr>
                                 <td class="header">在线预览:</td>
                                 <td>
-                                    <span class="genre"><a href="https://missav.com/cn/${AVID}" target="_blank" title="需解封印" >missav</a></span>
+                                    <span class="genre"><a href="https://missav.ai/cn/${AVID.toLowerCase()}" target="_blank" title="需解封印" >missav</a></span>
                                     <span class="genre"><a id="linkBlogJav" href="https://blogjav.net/?s=${Common.getBlogJavSearchVal(AVID)}" target="_blank">blogjav</a></span>
                                     <span class="genre"><a href="https://${MMTV_DOMAIN}/zh/censored_search/all/${AVID}/1.html" target="_blank" title="需解封印" >7mmtv</a></span>
                                     <span class="genre"><a href="https://supjav.com/zh/?s=${Common.getAvCode(AVID)}+${AVID}" target="_blank" title="需解封印">supjav</a></span>
