@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV老司机（JavLibrary版）
 // @namespace    https://github.com/LRTFK/javOldDriver
-// @version      2026.12.19.3
+// @version      2026.12.19.4
 // @supportURL   https://github.com/LRTFK/javOldDriver/issues
 // @source       https://github.com/LRTFK/javOldDriver
 // @updateURL    https://raw.githubusercontent.com/LRTFK/javOldDriver/feature/javlibrary-fork/JavOldDriver-JavLibrary.user.js
@@ -54,6 +54,7 @@
 // 已知问题：javlib加了Cloudflare防御，目前更新版本利用新网址列表功能已经复活8成以上，代价是2秒左右刷新一个列表的番号。目前只能这样了。
 //          如有更优方案，可留言反馈。另外blogjav站已经能访问了，但新番号基本无预览图了，就做一个备用预览大图源吧。
 
+// 2026.12.19.4 blogjav 在线预览改为固定拼接站内搜索 URL 直接新标签打开，不再异步改写链接地址。
 // 2026.12.19.3 JavStore 跳转改为直接拼接搜索 URL 新标签打开，与其他站点保持一致。
 // 2026.12.19.2 详情页「字幕下载」入口调整到「在线预览」下方。
 // 2026.12.19.1 blogjav 预览图获取改为优先站内搜索，移除 Bing 查询。
@@ -742,7 +743,7 @@
         /**
          * 根据番号从blogjav获取封面与预览图Url
          * @param {string} avid av唯一码
-         * @returns {Promise} { hdCover, cover, lastSample, articleUrl }，每项为图片Url或null
+         * @returns {Promise} { hdCover, cover, lastSample }，每项为图片Url或null
          */
         static getBlogJavPreviewImages(avid) {
             // 解析 blogjav 文章内的预览图（兼容 pixhost / imagetwist / javfree 等图床）
@@ -784,7 +785,6 @@
                     let doc = Common.parsetext(result.responseText);
                     let imgs = parseImgs(doc);
                     if (imgs && (imgs.hdCover || imgs.cover)) console.log("blogjav获取的图片地址:" + (imgs.hdCover || imgs.cover));
-                    if (imgs) imgs.articleUrl = result.finalUrl || url;
                     return imgs;
                 });
             }
@@ -2706,7 +2706,6 @@
                         };
                         appendExtraImg(imgs.hdCover || imgs.lastSample, '1080p 封面');
                         appendExtraImg(imgs.cover, '封面');
-                        if (imgs.articleUrl) $('#linkBlogJav').attr('href', imgs.articleUrl);
                     });
 
                     // 挊
@@ -2731,7 +2730,7 @@
                                 <td class="header">在线预览:</td>
                                 <td>
                                     <span class="genre"><a href="https://missav.ai/cn/${AVID.toLowerCase()}" target="_blank" title="需解封印" >missav</a></span>
-                                    <span class="genre"><a id="linkBlogJav" href="https://blogjav.net/?s=${Common.getBlogJavSearchVal(AVID)}" target="_blank">blogjav</a></span>
+                                    <span class="genre"><a href="https://blogjav.net/?s=${Common.getBlogJavSearchVal(AVID)}" target="_blank">blogjav</a></span>
                                     <span class="genre"><a href="https://${MMTV_DOMAIN}/zh/censored_search/all/${AVID}/1.html" target="_blank" title="需解封印" >7mmtv</a></span>
                                     <span class="genre"><a href="https://supjav.com/zh/?s=${Common.getAvCode(AVID)}+${AVID}" target="_blank" title="需解封印">supjav</a></span>
                                 </td>
