@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV老司机（JavLibrary版）
 // @namespace    https://github.com/LRTFK/javOldDriver
-// @version      2026.12.19.10
+// @version      2026.12.19.11
 // @supportURL   https://github.com/LRTFK/javOldDriver/issues
 // @source       https://github.com/LRTFK/javOldDriver
 // @updateURL    https://raw.githubusercontent.com/LRTFK/javOldDriver/feature/javlibrary-fork/JavOldDriver-JavLibrary.user.js
@@ -52,6 +52,7 @@
 // 已知问题：javlib加了Cloudflare防御，目前更新版本利用新网址列表功能已经复活8成以上，代价是2秒左右刷新一个列表的番号。目前只能这样了。
 //          如有更优方案，可留言反馈。另外blogjav站已经能访问了，但新番号基本无预览图了，就做一个备用预览大图源吧。
 
+// 2026.12.19.11 预览视频获取增加请求重试与番号搜索兜底，修复部分作品（如 SOD）提示未找到的问题。
 // 2026.12.19.10 预览视频下载改为直接新标签打开 FANZA 直链，由浏览器接管播放/下载。
 // 2026.12.19.9 预览视频下载改用 GM_download 交给浏览器下载管理器，显示进度并流式落盘。
 // 2026.12.19.8 详情页「在线预览」新增预览视频下载入口，通过 FANZA GraphQL 获取预告片直链下载。
@@ -845,44 +846,107 @@
             });
         }
         /**
+         * 发起 FANZA GraphQL 请求，失败时自动重试一次
+         * @param {string} query GraphQL 查询
+         * @param {Object} variables 变量
+         * @param {number} timeoutInt 超时毫秒数
+         * @returns {Promise} 解析后的 JSON 对象，失败返回 null
+         */
+        static fanzaGraphQL(query, variables, timeoutInt) {
+            return new Promise((resolve) => {
+                let attempt = function (left) {
+                    GM_xmlhttpRequest({
+                        url: 'https://api.video.dmm.co.jp/graphql',
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        data: JSON.stringify({ query: query, variables: variables }),
+                        timeout: timeoutInt > 0 ? timeoutInt : 15000,
+                        onload: response => {
+                            try {
+                                let json = JSON.parse(response.responseText || '{}');
+                                if (response.status && response.status !== 200) {
+                                    console.log('FANZA GraphQL 状态异常：' + response.status, response.responseText);
+                                }
+                                resolve(json);
+                            } catch (e) {
+                                console.log('FANZA GraphQL 解析失败：', e);
+                                if (left > 0) attempt(left - 1); else resolve(null);
+                            }
+                        },
+                        onerror: response => {
+                            console.log('FANZA GraphQL 请求失败', response || '');
+                            if (left > 0) attempt(left - 1); else resolve(null);
+                        },
+                        ontimeout: () => {
+                            console.log('FANZA GraphQL 请求超时');
+                            if (left > 0) attempt(left - 1); else resolve(null);
+                        },
+                        onabort: () => resolve(null)
+                    });
+                };
+                attempt(1);
+            });
+        }
+        /**
          * 通过 DMM cid 获取 FANZA 预览视频（预告片）直链
          * @param {string} dmmId DMM cid，如 ssis00001
+         * @param {string} avid 番号，cid 查不到时用于搜索兜底（如 STARS-141 → 1stars00141）
          * @returns {Promise} 成功返回 { url, dmmId }，失败返回 null
          */
-        static getFanzaPreviewVideo(dmmId) {
-            if (!dmmId) return Promise.resolve(null);
-            let query = 'query($id: ID!){ ppvContent(id:$id){ sample2DMovie { highestMovieUrl } sampleVRMovie { highestMovieUrl } } }';
-            return new Promise((resolve) => {
-                console.log(`获取 FANZA 预览视频：${dmmId}`);
-                GM_xmlhttpRequest({
-                    url: 'https://api.video.dmm.co.jp/graphql',
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
-                    data: JSON.stringify({ query: query, variables: { id: dmmId } }),
-                    timeout: 15000,
-                    onload: response => {
-                        try {
-                            let json = JSON.parse(response.responseText || '{}');
-                            let content = json.data && json.data.ppvContent;
-                            if (!content) {
-                                console.log('FANZA 未找到对应作品：' + dmmId);
-                                return resolve(null);
-                            }
-                            let url = (content.sample2DMovie && content.sample2DMovie.highestMovieUrl)
-                                || (content.sampleVRMovie && content.sampleVRMovie.highestMovieUrl)
-                                || '';
-                            if (!/^https?:\/\//i.test(url)) return resolve(null);
-                            resolve({ url: url, dmmId: dmmId });
-                        } catch (e) {
-                            console.log('FANZA 预览视频解析失败：', e);
-                            resolve(null);
+        static getFanzaPreviewVideo(dmmId, avid) {
+            let detailQuery = 'query($id: ID!){ ppvContent(id:$id){ id makerContentId sample2DMovie { highestMovieUrl } sampleVRMovie { highestMovieUrl } } }';
+            let targetCode = String(Common.getAvCode(avid || '')).replace(/[^A-Z0-9]/gi, '').toUpperCase();
+            let pickUrl = function (content) {
+                if (!content) return null;
+                let url = (content.sample2DMovie && content.sample2DMovie.highestMovieUrl)
+                    || (content.sampleVRMovie && content.sampleVRMovie.highestMovieUrl)
+                    || '';
+                if (!/^https?:\/\//i.test(url)) return null;
+                return { url: url, dmmId: content.id || '' };
+            };
+            let tryCid = function (cid, checkCode) {
+                if (!cid) return Promise.resolve(null);
+                console.log(`获取 FANZA 预览视频：${cid}`);
+                return Common.fanzaGraphQL(detailQuery, { id: cid }).then(json => {
+                    let content = json && json.data && json.data.ppvContent;
+                    if (!content) {
+                        console.log('FANZA 未找到作品：' + cid);
+                        return null;
+                    }
+                    if (checkCode && targetCode) {
+                        let gotCode = String(content.makerContentId || '').replace(/[^A-Z0-9]/gi, '').toUpperCase();
+                        if (gotCode && gotCode !== targetCode) {
+                            console.log('FANZA 候选番号不匹配：' + cid + ' -> ' + content.makerContentId);
+                            return null;
                         }
-                    },
-                    onerror: () => resolve(null),
-                    ontimeout: () => resolve(null),
-                    onabort: () => resolve(null)
+                    }
+                    let result = pickUrl(content);
+                    if (!result) console.log('FANZA 作品无预览视频：' + cid);
+                    return result;
+                });
+            };
+            let paddedId = avid ? Common.avIdToDmmId(avid) : '';
+            let chain = Promise.resolve(null);
+            let directIds = [];
+            if (dmmId) directIds.push(dmmId);
+            if (paddedId && directIds.indexOf(paddedId) < 0) directIds.push(paddedId);
+            directIds.forEach(cid => {
+                chain = chain.then(found => found || tryCid(cid, false));
+            });
+            if (!paddedId) return chain;
+            return chain.then(found => {
+                if (found) return found;
+                let searchQuery = 'query($keyword: String!, $offset: Int!){ legacySearchPPV(limit: 5, offset: $offset, sort: RECOMMENDED, queryWord: $keyword, includeExplicit: true, excludeUndelivered: false){ result { contents { id } pageInfo { hasNext } } } }';
+                return Common.fanzaGraphQL(searchQuery, { keyword: paddedId, offset: 0 }).then(json => {
+                    let contents = (json && json.data && json.data.legacySearchPPV && json.data.legacySearchPPV.result && json.data.legacySearchPPV.result.contents) || [];
+                    console.log('FANZA 搜索候选：' + paddedId, contents.map(c => c.id));
+                    let queue = Promise.resolve(null);
+                    contents.slice(0, 5).forEach(c => {
+                        queue = queue.then(found => found || tryCid(c.id, true));
+                    });
+                    return queue;
                 });
             });
         }
@@ -2818,7 +2882,10 @@
                     let previewVideoPromise = null;
                     let loadPreviewVideo = function () {
                         if (!previewVideoPromise) {
-                            previewVideoPromise = Common.getFanzaPreviewVideo(previewDmmId);
+                            previewVideoPromise = Common.getFanzaPreviewVideo(previewDmmId, AVID).then(info => {
+                                if (!info) previewVideoPromise = null; // 失败后允许重试
+                                return info;
+                            });
                         }
                         return previewVideoPromise;
                     };
