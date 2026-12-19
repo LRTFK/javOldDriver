@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV老司机（JavLibrary版）
 // @namespace    https://github.com/LRTFK/javOldDriver
-// @version      2026.12.19.8
+// @version      2026.12.19.9
 // @supportURL   https://github.com/LRTFK/javOldDriver/issues
 // @source       https://github.com/LRTFK/javOldDriver
 // @updateURL    https://raw.githubusercontent.com/LRTFK/javOldDriver/feature/javlibrary-fork/JavOldDriver-JavLibrary.user.js
@@ -23,6 +23,7 @@
 
 // @run-at       document-idle
 // @grant        GM_xmlhttpRequest
+// @grant        GM_download
 // @grant        GM_addStyle
 // @grant        GM_getValue
 // @grant        GM_setValue
@@ -52,6 +53,7 @@
 // 已知问题：javlib加了Cloudflare防御，目前更新版本利用新网址列表功能已经复活8成以上，代价是2秒左右刷新一个列表的番号。目前只能这样了。
 //          如有更优方案，可留言反馈。另外blogjav站已经能访问了，但新番号基本无预览图了，就做一个备用预览大图源吧。
 
+// 2026.12.19.9 预览视频下载改用 GM_download 交给浏览器下载管理器，显示进度并流式落盘。
 // 2026.12.19.8 详情页「在线预览」新增预览视频下载入口，通过 FANZA GraphQL 获取预告片直链下载。
 // 2026.12.19.7 详情页「javdb评价」移入 video_favorite_edit 内，与现有内容同行显示。
 // 2026.12.19.6 移除已失效的 o83h.com、r86m.com 域名匹配，列表详情补全改用当前访问域名。
@@ -2831,37 +2833,29 @@
                                 Common.notifiy('预览视频下载', '未找到该番号的预览视频', icon);
                                 return;
                             }
-                            btn.textContent = '下载中…';
-                            return Common.requestBytes(info.url, 'https://video.dmm.co.jp/', 300000, 'video/mp4').then(res => {
+                            let filename = (Common.getAvCode(AVID) || previewDmmId).replace(/[\\/:*?"<>|]/g, '_') + '_preview.mp4';
+                            if (typeof GM_download !== 'function') {
                                 restore();
-                                if (!res.loadstuts || !res.bytes || !res.bytes.length) {
-                                    console.log('预览视频下载失败：' + info.url);
+                                Common.notifiy('预览视频下载失败', '当前脚本管理器不支持 GM_download', icon);
+                                return;
+                            }
+                            restore();
+                            Common.notifiy('预览视频下载', '已开始下载：' + filename, icon);
+                            GM_download({
+                                url: info.url,
+                                name: filename,
+                                saveAs: false,
+                                onload: () => {
+                                    console.log('预览视频下载完成：' + filename);
+                                },
+                                onerror: err => {
+                                    console.log('预览视频下载失败：' + info.url, err);
                                     Common.notifiy('预览视频下载失败', '请检查网络或代理后重试', icon);
-                                    return;
+                                },
+                                ontimeout: () => {
+                                    console.log('预览视频下载超时：' + info.url);
+                                    Common.notifiy('预览视频下载失败', '下载超时，请重试', icon);
                                 }
-                                let headerMime = '';
-                                let m = (res.responseHeaders || '').match(/content-type:\s*([^\r\n;]+)/i);
-                                if (m) headerMime = m[1].trim().toLowerCase();
-                                if (headerMime.indexOf('text/html') === 0) {
-                                    console.log('预览视频下载失败，返回内容不是视频：' + info.url);
-                                    Common.notifiy('预览视频下载失败', '返回内容不是有效视频', icon);
-                                    return;
-                                }
-                                let filename = (Common.getAvCode(AVID) || previewDmmId).replace(/[\\/:*?"<>|]/g, '_') + '_preview.mp4';
-                                let blob = new Blob([res.bytes], { type: 'video/mp4' });
-                                let objectUrl = URL.createObjectURL(blob);
-                                let link = document.createElement('a');
-                                link.href = objectUrl;
-                                link.download = filename;
-                                link.rel = 'noopener';
-                                link.style.display = 'none';
-                                document.body.appendChild(link);
-                                link.click();
-                                setTimeout(() => {
-                                    URL.revokeObjectURL(objectUrl);
-                                    if (link.parentNode) link.parentNode.removeChild(link);
-                                }, 1000);
-                                Common.notifiy('预览视频下载', filename, icon);
                             });
                         }).catch(err => {
                             restore();
