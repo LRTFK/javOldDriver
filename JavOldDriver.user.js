@@ -734,28 +734,38 @@
          * @returns {Promise}  返回符合JavStore查询番号参数的url
          */
         static getJavStoreSearchUrl(avid) {
-            let promise1 = Common.request(`https://javstore.net/search/${avid}.html`);
+            let promise1 = Common.request(`https://javstore.net/search?q=${encodeURIComponent(avid)}`);
             return promise1.then((result) => {
                 if (!result.loadstuts) return;
                 let doc = Common.parsetext(result.responseText);
-                // 查找包含avid番号的a标签数组
-                let a_array = $(doc).find(`.news_1n li h3 span a`);
-                let a = a_array[0];
+                // 搜索结果卡片：a[href$="-pn.html"]，标题位于 h3 或 img[alt]
+                let a_array = $(doc).find(`a[href$="-pn.html"]`);
+                let bestHref = null;
+                let bestId = -1;
+                // 筛选匹配的番号数据  FC2-PPV-9999999 => 正则/FC2.*PPV.*9999999/gi
+                let reg = RegExp(avid.replace(/-/g, ".*"), "gi");
                 //如果找到全高清大图优先获取全高清的
                 for (let i = 0; i < a_array.length; i++) {
-                    // 筛选匹配的番号数据  FC2-PPV-9999999 => 正则/FC2.*PPV.*9999999/gi
-                    let reg = RegExp(avid.replace(/-/g, ".*"), "gi");
-                    if (a_array[i].title.search(reg) > 0) {
-                        if (!a) a = a_array[i];
-                        let search_idx = a_array[i].title.search(/Uncensored|FHD|4K|Mosaic/i);
-                        // 是否更新的链接
-                        if ( parseInt(a_array[i].href.match(/\d+/)[0]) > parseInt(a.href.match(/\d+/)[0]) && search_idx >= 0) {
-                            a = a_array[i];
-                        }
+                    let $a = $(a_array[i]);
+                    let href = $a.attr("href") || "";
+                    let title = ($a.find("h3").text() || $a.find("img").attr("alt") || "").trim();
+                    if (title.search(reg) < 0) continue;
+                    let idMatch = href.match(/\d+/);
+                    let id = idMatch ? parseInt(idMatch[0]) : 0;
+                    if (bestHref === null) {
+                        bestHref = href;
+                        bestId = id;
+                    }
+                    let search_idx = title.search(/Uncensored|FHD|4K|Mosaic|CHINASES/i);
+                    // 是否更新的链接
+                    if (id > bestId && search_idx >= 0) {
+                        bestHref = href;
+                        bestId = id;
                     }
                 }
 
-                return a ? `https://javstore.net${a.pathname}` : null;
+                if (!bestHref) return null;
+                return /^https?:\/\//i.test(bestHref) ? bestHref : `https://javstore.net${bestHref}`;
             });
         }
         /**
@@ -768,8 +778,6 @@
             $ele.mousedown((e) => {
                 //鼠标左键 0  鼠标中键滚轮 1
                 if (e.button < 2) {
-                    //FC2-PPV-9999999 => FC2+PPV+9999999 , HEYZO-9999 => HEYZO+9999
-                    avid = avid.replace(/-/g, "+");
                     Common.getJavStoreSearchUrl(avid).then((url) => {
                         if (url) {
                             GM_setValue(url, avid);
