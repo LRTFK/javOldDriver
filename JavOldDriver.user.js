@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV老司机
 // @namespace    https://sleazyfork.org/zh-CN/users/25794
-// @version      3.9.3
+// @version      3.9.9
 // @supportURL   https://sleazyfork.org/zh-CN/scripts/25781/feedback
 // @source       https://github.com/hobbyfang/javOldDriver
 // @description  JAV老司机神器,支持各Jav老司机站点。拥有高效浏览Jav的页面排版，JAV高清预览大图，JAV列表无限滚动自动加载，合成“挊”的自动获取JAV磁链接，一键自动115离线下载。。。。没时间解释了，快上车！
@@ -78,6 +78,12 @@
 // 已知问题：javlib加了Cloudflare防御，目前更新版本利用新网址列表功能已经复活8成以上，代价是2秒左右刷新一个列表的番号。目前只能这样了。
 //          如有更优方案，可留言反馈。另外blogjav站已经能访问了，但新番号基本无预览图了，就做一个备用预览大图源吧。
 
+// v3.9.9  样张放大浮层支持滚轮和按钮缩放，拖动、点击关闭保持。
+// v3.9.8  blogjav 1080p 样张复用前10张的尺寸与样式，避免显示过大。
+// v3.9.7  javdb默认域名改为javdb.com；blogjav 1080p封面追加到样张行，支持缩放拖动。
+// v3.9.6  额外大图优先1080p封面；样张放大改为浮层显示，缩略图保留并支持拖动。
+// v3.9.5  额外预览大图改用第10张样张；修复javlib样张点击仍跳转（捕获阶段拦截外链）。
+// v3.9.4  javlib样张改为点击原地缩放，不再跳转DMM图片地址。
 // v3.9.3  预览图改为优先显示封面，并限制显示尺寸（最大480px）；磁链标题显示长度增加到80字符。
 // v3.9.2  修复blogjav/javstore预览图获取：适配javfree图床与新搜索页面，Bing旧链接404时回退站内搜索。
 // v3.9.1  兼容javlib新网址格式（javxxxx.html），修复磁链表不显示及已阅记录保存报错。
@@ -141,7 +147,7 @@
     const EMPTY_IMAGE_DATA = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAB4CAMAAABsOSjPAAAAn1BMVEUAAAD/lgD/x3f/zoj/nRH/3Kr/+e7/sD//68z/1Zj/qzP/skT/uVX/9eX/pCL/oh3/wGb/8d3/4LL/5Lv/2aL/tUv/kAD/0o//9uj/v2L/mQn//vv//Pf/rjf/+vL/1pn/2pT/mAX/kwD/+/X/9OH/4rb/qzD/qSX/mAH/6sn/6cL/26f/y4D/nxr/vV7/uU//wnH/7tb/1YX/wEL/nypWdfcGAAAAAXRSTlMAQObYZgAABOdJREFUeNrs2F1TgkAYhmGeRMRWLbDlS5BAUPysqf7/b6sYt600dQ8a3nW4T3Teo2uWHRYw2tquMOiU5mhDl64ADR36jdZhsVv0X7XoFn2iFt2iT9Si/wG93AxY73Q8fLAooW2GizI7MRm0j4tLCiJoBTPyN4sE2s6h0o4EmkMprySAXmaK6CcC6A0UG1nNowdQLFo2j2aQmTxMKpyrbB7dk5rd54VfLXAmlxI6NOqKrUZocygOG43QXEycSB90KCZTUx90Mvk6bvRBV+P95F6jPY1RUQ9SrW55uPOdqR3id3kUEUYDkZkdmu8da731KrLoI3mPxkfDV486Ovthrps800aPUrs7l2ZR6uV00XPrc2GZMMtWC7Lo26Aez7gwyyxGFJ0MxWHOhVlmlW7pugE1dL03hPpl/y/wA2KfxX6gk++62cSoixkShxba9fuywjgsfgKwHZNCHyuYfVtvjjqfOHqdSWHMsG8XU0Z3I6Av98ZXi5vOR5uNQxDtVoBQzzhk+f63Sw+9juQenjKiz9Pj/oNsnQ4qYeNpZ0H1JYBBsWzVPPoZim2L5tElFOsRuOXFc6iVEkAbXSiVTCigjRAKmTaNE/G9nfNtbRsGwnjudBKW5Gk2ZtCtsJcb7N2+/5ebHv1JXROEkkFxih6IkSr57ufrnaQ2Ia93UP/4c5pt3Ar16dvfE509XpT/Hb62FX593852YHp9+dLWz3MfTfc686cQbmpAD+iGBvSAbmhAD+iGBvSAbmhAD+iGBvSAbuhjoDdKErYPmDSBttISWRvzhJI899m1tDShFRW5B6AnomBqSzXn3fWWANPchDbMMxF74segq3khf/h3X3g3b+Ek02V3aUFX+2QuD2l9e6vFH35VimjaQaPTr7mVHtW+XB6TAXRO5uVgRP8fNPdCM81WyCsp0dOeiBaDGY4o28GgqB00C7l8s5RhHx8iUFK4BW0dkdMpoyY493E4TJ5ydFUgCoFUL/RMQkViriXKGKgIS26pN2ht4a1Az7WkpZg5FuIGs8XBlrocp2uC59LNsv3QlO/2uH9DgwEINws7kmSdWWqZAE7jQRSMlGGPJULzgnv0EVqn1W9B6WP2CqcuuaJkZioOSN8BHVZHHoZtZIELXEL8cQ7JQrIiVXgPfXGYBCOeJKWGOmYEoANHpUBbuPKANrUFCy6aVWkJNdIPzYBzIArx4hBPQJucDj72HYVdduThtMXQpsjF4SVX0RFaJ9LqJLl0FTqatQgDPNdlowNaXyPtk5EKyPl2kzyuggdBytj96pGjKiTLFdqRugFt3kFzju+a/Sm0MnTOvP5IAzVlAeotxF6YLlYigaDAHfh8gpw8rhU6Q0U5pIdGKekMvd2ABqCCWcYMC9S5ACAxVS38diEaR1kqBwoGcImvrAAbUC7J2ny/eVtAgw1yZUjfgjZCZXE3lOUL9BxdrVIdNKEnKuIYX1egLZy4sphMBq0ggAB13bprOCu1zwsWCqORHmiXM8hSn9HCZ/aspdC000Nx1npZGVXFKl0AwmwvVuU5a4lcXgOqlLqy8ARUZnUcgnjXMdcjiI4ty7q4W9kWHjXx2oDul+rdiU/yR4C28SV9B5SzQJtr0nfoLNDlIOFNz9zTQKfi031TzwN9hwb0gG5oQA/oDxR9iq80ehI9PfQT6amhh4Y+k/4BYXA+w/0JM4sAAAAASUVORK5CYII=';
     const JAVDB_ITEM_SELECTOR = '.movie-list.v.cols-4.vcols-8 .item, .movie-list.v.cols-4.vcols-5 .item, .movie-list.h.cols-4.vcols-8 .item, .movie-list.h.cols-4.vcols-5 .item';
     const BTSOW_DOMAIN = 'btsow.motorcycles';
-    const JAVDB_DOMAIN = 'javdb368.com';
+    const JAVDB_DOMAIN = 'javdb.com';
     const TORRENTKITTY_DOMAIN = 'www.torrentkitty.one';
     const MMTV_DOMAIN = '7mmtv.sx';
     const JAVLIB_DOMAIN = 'r86m.com';
@@ -844,19 +850,19 @@
                 let srcOf = function (img) {
                     return $(img).attr('data-src') || $(img).attr('data-lazy-src') || $(img).attr('src') || '';
                 };
-                // 优先封面：文件名与番号一致（允许 -1080p 之类的后缀），找不到再退回第一张
+                // 优先 1080p 封面（如 PRED-913-1080p.jpeg），找不到再取最后一张样张
                 let pattern = avid.split('-').map(function (p) {
                     return p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
                 }).join('[-_]?');
-                let coverRe = new RegExp('/' + pattern + '(?:-1080p)?\\.(?:jpe?g|png|webp)$', 'i');
+                let hdRe = new RegExp('/' + pattern + '-1080p\\.(?:jpe?g|png|webp)$', 'i');
                 let $picked = null;
                 img_array.each(function (i, img) {
-                    if (coverRe.test(srcOf(img))) {
+                    if (hdRe.test(srcOf(img))) {
                         $picked = $(img);
                         return false; // break
                     }
                 });
-                if (!$picked) $picked = $(img_array[0]);
+                if (!$picked) $picked = $(img_array[img_array.length - 1]);
                 let new_img_src = srcOf($picked[0]);
                 return new_img_src ? normalize(new_img_src) : null;
             }
@@ -963,17 +969,16 @@
                 return Common.request(javUrl, "http://pixhost.to/").then((result) => {
                     if (!result.loadstuts) return;
                     let doc = Common.parsetext(result.responseText);
-                    // 优先封面：alt 含番号的封面图；找不到再取最后一张截图
+                    // 取最后一张样张（如 pred00913jp-10.jpg），找不到再退回封面
                     let imgUrl = '';
-                    let $cover = $(doc).find(`img[alt*="${avid}"]`).first();
-                    imgUrl = $cover.attr('data-src') || $cover.attr('src') || '';
+                    let $shots = $(doc).find('img.screenshot-img');
+                    if ($shots.length > 0) {
+                        let $last = $($shots[$shots.length - 1]);
+                        imgUrl = $last.attr('data-src') || $last.attr('src') || '';
+                    }
                     if (!imgUrl) {
-                        // 新版 javstore 截图使用 img.screenshot-img
-                        let $shots = $(doc).find('img.screenshot-img');
-                        if ($shots.length > 0) {
-                            let $last = $($shots[$shots.length - 1]);
-                            imgUrl = $last.attr('data-src') || $last.attr('src') || '';
-                        }
+                        let $cover = $(doc).find(`img[alt*="${avid}"]`).first();
+                        imgUrl = $cover.attr('data-src') || $cover.attr('src') || '';
                     }
                     if (!imgUrl) {
                         console.log("javstore未匹配到预览图");
@@ -1729,34 +1734,269 @@
                     };
                     let pickcode = '';
 
-                    //增加预览图片大图链接
+                    // 样张放大浮层：缩略图保持原位，大图居中显示并支持拖动
+                    GM_addStyle(`
+                        .previewthumbs img { cursor: zoom-in; }
+                        #jav-preview-overlay {
+                            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+                            z-index: 100000; background: rgba(0,0,0,.78);
+                            display: none; align-items: center; justify-content: center;
+                        }
+                        #jav-preview-overlay.open { display: flex; }
+                        #jav-preview-overlay img {
+                            max-width: 92vw; max-height: 92vh; width: auto; height: auto;
+                            box-shadow: 0 0 24px rgba(0,0,0,.7);
+                            cursor: grab; user-select: none; -webkit-user-drag: none;
+                            touch-action: none;
+                        }
+                        #jav-preview-overlay img.dragging { cursor: grabbing; }
+                        #jav-preview-tools {
+                            position: fixed; top: 16px; right: 16px; z-index: 100001;
+                            display: flex; gap: 8px;
+                        }
+                        #jav-preview-tools button {
+                            min-width: 36px; height: 36px; padding: 0 10px;
+                            border: 0; border-radius: 18px; cursor: pointer;
+                            background: rgba(255,255,255,.9); color: #222; font-size: 18px; line-height: 1;
+                        }
+                        #jav-preview-tools button:hover { background: #fff; }
+                    `);
+                    let $previewOverlay = $('#jav-preview-overlay');
+                    if (!$previewOverlay.length) {
+                        $previewOverlay = $(
+                            '<div id="jav-preview-overlay"><img alt="">' +
+                            '<div id="jav-preview-tools">' +
+                            '<button type="button" data-op="out" title="缩小">−</button>' +
+                            '<button type="button" data-op="reset" title="还原大小和位置">重置</button>' +
+                            '<button type="button" data-op="in" title="放大">+</button>' +
+                            '<button type="button" data-op="download" title="下载当前图片">下载</button>' +
+                            '</div></div>'
+                        ).appendTo(document.body);
+                    }
+                    let previewOverlayImg = $previewOverlay.find('img')[0];
+                    let previewOffsetX = 0, previewOffsetY = 0;
+                    let previewScale = 1;
+                    let previewDrag = null;
+                    function applyPreviewTransform() {
+                        previewOverlayImg.style.transform = `translate(${previewOffsetX}px, ${previewOffsetY}px) scale(${previewScale})`;
+                    }
+                    function resetPreviewOverlay() {
+                        previewOffsetX = 0;
+                        previewOffsetY = 0;
+                        previewScale = 1;
+                        previewDrag = null;
+                        applyPreviewTransform();
+                        previewOverlayImg.classList.remove('dragging');
+                    }
+                    function openPreview(largeSrc) {
+                        if (!largeSrc) return;
+                        resetPreviewOverlay();
+                        previewOverlayImg.src = largeSrc;
+                        $previewOverlay.addClass('open');
+                    }
+                    function closePreview() {
+                        $previewOverlay.removeClass('open');
+                        previewOverlayImg.removeAttribute('src');
+                        resetPreviewOverlay();
+                    }
+                    function sniffImageMime(bytes, headerMime) {
+                        if (bytes && bytes.length >= 12) {
+                            if (bytes[0] === 0xFF && bytes[1] === 0xD8 && bytes[2] === 0xFF) return 'image/jpeg';
+                            if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4E && bytes[3] === 0x47) return 'image/png';
+                            if (bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46) return 'image/gif';
+                            if (bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 &&
+                                bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50) return 'image/webp';
+                            if (bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70) {
+                                let brand = String.fromCharCode(bytes[8], bytes[9], bytes[10], bytes[11]);
+                                if (brand === 'avif' || brand === 'avis') return 'image/avif';
+                            }
+                        }
+                        return headerMime && headerMime.indexOf('image/') === 0 ? headerMime : '';
+                    }
+                    function previewDownloadName(src, mime) {
+                        let clean = src.split('#')[0].split('?')[0];
+                        let base = clean.substring(clean.lastIndexOf('/') + 1);
+                        try { base = decodeURIComponent(base); } catch (e) { }
+                        base = base.replace(/[\\/:*?"<>|\r\n\t]/g, '_').replace(/^\.+/, '');
+                        let stem = base.replace(/\.[a-z0-9]{2,5}$/i, '') || Common.getAvCode(AVID);
+                        let extMap = {
+                            'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp',
+                            'image/gif': '.gif', 'image/avif': '.avif', 'image/bmp': '.bmp'
+                        };
+                        let origExt = (base.match(/\.[a-z0-9]{2,5}$/i) || [''])[0].toLowerCase();
+                        return stem + (extMap[mime] || origExt || '.jpg');
+                    }
+                    function downloadPreviewImage(btn) {
+                        let src = previewOverlayImg.getAttribute('src');
+                        if (!src || btn.disabled) return;
+                        let oldText = btn.textContent;
+                        btn.disabled = true;
+                        btn.textContent = '下载中…';
+                        let restore = function () {
+                            btn.disabled = false;
+                            btn.textContent = oldText;
+                        };
+                        Common.requestBytes(src, "", 30000).then(res => {
+                            restore();
+                            if (!res.loadstuts || !res.bytes || !res.bytes.length) {
+                                console.log('图片下载失败：' + src);
+                                Common.notifiy('图片下载失败', '请稍后重试', icon);
+                                return;
+                            }
+                            let headerMime = '';
+                            let m = (res.responseHeaders || '').match(/content-type:\s*([^\r\n;]+)/i);
+                            if (m) headerMime = m[1].trim().toLowerCase();
+                            let mime = sniffImageMime(res.bytes, headerMime);
+                            if (!mime) {
+                                console.log('图片下载失败，返回内容不是图片：' + src);
+                                Common.notifiy('图片下载失败', '返回内容不是有效图片', icon);
+                                return;
+                            }
+                            let filename = previewDownloadName(src, mime);
+                            let blob = new Blob([res.bytes], { type: mime });
+                            let objectUrl = URL.createObjectURL(blob);
+                            let link = document.createElement('a');
+                            link.href = objectUrl;
+                            link.download = filename;
+                            link.rel = 'noopener';
+                            link.style.display = 'none';
+                            document.body.appendChild(link);
+                            link.click();
+                            setTimeout(() => {
+                                URL.revokeObjectURL(objectUrl);
+                                if (link.parentNode) link.parentNode.removeChild(link);
+                            }, 1000);
+                        });
+                    }
+                    $previewOverlay.off('click.javPreview').on('click.javPreview', function (e) {
+                        if (e.target === this) closePreview();
+                    });
+                    $previewOverlay.off('wheel.javPreview').on('wheel.javPreview', function (e) {
+                        if (!$previewOverlay.hasClass('open')) return;
+                        e.preventDefault();
+                        let oe = e.originalEvent || e;
+                        previewScale = oe.deltaY > 0 ? Math.max(0.2, previewScale / 1.1) : Math.min(5, previewScale * 1.1);
+                        applyPreviewTransform();
+                    });
+                    $previewOverlay.off('click.javPreviewTools').on('click.javPreviewTools', '#jav-preview-tools button', function (e) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        let op = $(this).data('op');
+                        if (op === 'download') {
+                            downloadPreviewImage(this);
+                            return;
+                        }
+                        if (op === 'in') {
+                            previewScale = Math.min(5, previewScale * 1.2);
+                        } else if (op === 'out') {
+                            previewScale = Math.max(0.2, previewScale / 1.2);
+                        } else {
+                            previewOffsetX = 0;
+                            previewOffsetY = 0;
+                            previewScale = 1;
+                        }
+                        applyPreviewTransform();
+                    });
+                    previewOverlayImg.onpointerdown = function (e) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        previewDrag = {
+                            pointerId: e.pointerId,
+                            startX: e.clientX,
+                            startY: e.clientY,
+                            baseX: previewOffsetX,
+                            baseY: previewOffsetY,
+                            moved: false
+                        };
+                        try { previewOverlayImg.setPointerCapture(e.pointerId); } catch (err) { }
+                        previewOverlayImg.classList.add('dragging');
+                        previewOverlayImg.addEventListener('pointermove', onPreviewPointerMove);
+                        previewOverlayImg.addEventListener('pointerup', onPreviewPointerUp);
+                        previewOverlayImg.addEventListener('pointercancel', onPreviewPointerUp);
+                    };
+                    function onPreviewPointerMove(e) {
+                        if (!previewDrag || e.pointerId !== previewDrag.pointerId) return;
+                        let dx = e.clientX - previewDrag.startX;
+                        let dy = e.clientY - previewDrag.startY;
+                        if (Math.abs(dx) > 3 || Math.abs(dy) > 3) previewDrag.moved = true;
+                        previewOffsetX = previewDrag.baseX + dx;
+                        previewOffsetY = previewDrag.baseY + dy;
+                        applyPreviewTransform();
+                    }
+                    function onPreviewPointerUp(e) {
+                        if (!previewDrag || e.pointerId !== previewDrag.pointerId) return;
+                        let moved = previewDrag.moved;
+                        try { previewOverlayImg.releasePointerCapture(e.pointerId); } catch (err) { }
+                        previewOverlayImg.classList.remove('dragging');
+                        previewOverlayImg.removeEventListener('pointermove', onPreviewPointerMove);
+                        previewOverlayImg.removeEventListener('pointerup', onPreviewPointerUp);
+                        previewOverlayImg.removeEventListener('pointercancel', onPreviewPointerUp);
+                        previewDrag = null;
+                        if (!moved) closePreview(); // 单击大图关闭
+                    }
+                    document.addEventListener('keydown', function (e) {
+                        if (e.key === 'Escape' && $previewOverlay.hasClass('open')) closePreview();
+                    });
                     let imgs = $('.previewthumbs>img').clone();
                     $('.previewthumbs>img').remove();
                     imgs.each((i, img) => {
-                        $('.previewthumbs').eq(0).append(`<a target="_blank" href="${img.src.replace("-", "jp-")}">${img.outerHTML}</a>`);
+                        $(img).on('click', function (e) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            openPreview(this.src.replace("-", "jp-"));
+                        });
+                        $('.previewthumbs').eq(0).append(img);
                     });
+
+                    // 站点自身可能仍给样张包了外链，捕获阶段拦截，确保点击只放大不跳转
+                    const sampleLinkRe = /pics\.dmm\.co\.jp\/digital\/video\/|cf\.javfree\.me/i;
+                    document.addEventListener('click', function (e) {
+                        let target = e.target;
+                        let a = target && target.closest ? target.closest('a') : null;
+                        if (!a || !sampleLinkRe.test(a.href)) return;
+                        let img = target.tagName === 'IMG' ? target : a.querySelector('img');
+                        if (!img || img.id === 'javRealImg') return;
+                        e.preventDefault();
+                        e.stopPropagation();
+                        e.stopImmediatePropagation();
+                        openPreview(a.href);
+                    }, true);
 
                     //加入坐标div，辅助插入元素
                     $('#video_genres').before(`<div id="zuobiao" class="item"></div>`);
                     let $div_zuobiao = $('#zuobiao');
 
                     console.log("番号输出:" + AVID);
-                    //加入预览JAV全片截图
-                    Common.addAvImg(Common.getAvCode(AVID), ($img) => {
-                        // http://www.javlibrary.com/cn/?v=javlilzo4e
-                        let divEle = $("div[id='video_title']")[0];  // todo 190604
-                        if (divEle) {
-                            $(divEle).after(
-                                '<div style="width: 100%;height: 100%;display: inline-block;margin: 0px 0px 0px 0px;">' +
-                                '<div id="hobby_div_left" style="float: left;min-width: 60%;"></div>' +
-                                '<div id="hobby_div_right" style="float: left;min-width: 66px;"></div>' +
-                                '</div>'
-                            );
-                            $('#hobby_div_left').append($('#video_jacket_info'));
-                            $('#hobby_div_left').append($('#video_favorite_edit'));
-                            $('#hobby_div_right').append($img);
-                        }
-                    }, true);
+                    // 页面重排（不再单独插入预览大图）
+                    let divEle = $("div[id='video_title']")[0];
+                    if (divEle) {
+                        $(divEle).after(
+                            '<div style="width: 100%;height: 100%;display: inline-block;margin: 0px 0px 0px 0px;">' +
+                            '<div id="hobby_div_left" style="float: left;min-width: 60%;"></div>' +
+                            '<div id="hobby_div_right" style="float: left;min-width: 66px;"></div>' +
+                            '</div>'
+                        );
+                        $('#hobby_div_left').append($('#video_jacket_info'));
+                        $('#hobby_div_left').append($('#video_favorite_edit'));
+                    }
+
+                    // blogjav 1080p 封面追加到 10 张样张后面，复用浮层的缩放/拖动
+                    Common.getBigPreviewImgUrlFromBlogjav(Common.getAvCode(AVID)).then(imgUrl => {
+                        if (!imgUrl) return;
+                        // 复用前面样张的尺寸/样式，避免 1080p 原图把整行撑大
+                        let $ref = $('.previewthumbs img').first();
+                        let $extra = ($ref.length ? $ref.clone() : $('<img>'))
+                            .removeAttr('id srcset sizes data-src data-lazy-src onclick')
+                            .attr('src', imgUrl)
+                            .attr('alt', '1080p 封面')
+                            .css('cursor', 'zoom-in');
+                        $extra.on('click', function (e) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            openPreview(this.src);
+                        });
+                        $('.previewthumbs').eq(0).append($extra);
+                    });
 
                     // 挊
                     thirdparty.nong.searchMagnetRun();
