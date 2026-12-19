@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV老司机
 // @namespace    https://sleazyfork.org/zh-CN/users/25794
-// @version      3.10.0
+// @version      3.10.1
 // @supportURL   https://sleazyfork.org/zh-CN/scripts/25781/feedback
 // @source       https://github.com/hobbyfang/javOldDriver
 // @description  JAV老司机神器,支持各Jav老司机站点。拥有高效浏览Jav的页面排版，JAV高清预览大图，JAV列表无限滚动自动加载，合成“挊”的自动获取JAV磁链接，一键自动115离线下载，番号详情页一键搜索/保存中文字幕。。。。没时间解释了，快上车！
@@ -78,6 +78,7 @@
 // 已知问题：javlib加了Cloudflare防御，目前更新版本利用新网址列表功能已经复活8成以上，代价是2秒左右刷新一个列表的番号。目前只能这样了。
 //          如有更优方案，可留言反馈。另外blogjav站已经能访问了，但新番号基本无预览图了，就做一个备用预览大图源吧。
 
+// v3.10.1 javlib 样张行追加 blogjav 普通封面（如 PRED-913.jpg），与 1080p 封面同款式。
 // v3.10.0 番号详情页新增“字幕下载”按钮：迅雷字幕库 + subtitlecat 搜索，自动识别简繁与格式，直接保存字幕文件。
 // v3.9.9  样张放大浮层支持滚轮和按钮缩放，拖动、点击关闭保持。
 // v3.9.8  blogjav 1080p 样张复用前10张的尺寸与样式，避免显示过大。
@@ -948,17 +949,17 @@
             });
         }
         /**
-         * 根据番号从blogjav获取大预览图Url
+         * 根据番号从blogjav获取封面与预览图Url
          * @param {string} avid av唯一码
-         * @returns {Promise} 大预览图Url地址
+         * @returns {Promise} { hdCover, cover, lastSample }，每项为图片Url或null
          */
-        static getBigPreviewImgUrlFromBlogjav(avid) {
+        static getBlogJavPreviewImages(avid) {
             // oneJav 取消获取blogjav预览图
             if ((/(OneJAV)/g).test(document.title)) {
                 return Promise.resolve(null);
             }
             // 解析 blogjav 文章内的预览图（兼容 pixhost / imagetwist / javfree 等图床）
-            function parseImgUrl(doc) {
+            function parseImgs(doc) {
                 let img_array = $(doc).find('.entry-content img').filter((i, img) => {
                     let src = $(img).attr('data-src') || $(img).attr('data-lazy-src') || $(img).attr('src') || '';
                     return /imagetwist|pixhost|javfree/i.test(src);
@@ -972,21 +973,21 @@
                 let srcOf = function (img) {
                     return $(img).attr('data-src') || $(img).attr('data-lazy-src') || $(img).attr('src') || '';
                 };
-                // 优先 1080p 封面（如 PRED-913-1080p.jpeg），找不到再取最后一张样张
+                // 1080p 封面（如 PRED-913-1080p.jpeg）、普通封面（如 PRED-913.jpg）、最后一张样张
                 let pattern = avid.split('-').map(function (p) {
                     return p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
                 }).join('[-_]?');
                 let hdRe = new RegExp('/' + pattern + '-1080p\\.(?:jpe?g|png|webp)$', 'i');
-                let $picked = null;
+                let coverRe = new RegExp('/' + pattern + '\\.(?:jpe?g|png|webp)$', 'i');
+                let hdCover = null, cover = null;
                 img_array.each(function (i, img) {
-                    if (hdRe.test(srcOf(img))) {
-                        $picked = $(img);
-                        return false; // break
-                    }
+                    let src = srcOf(img);
+                    if (!src) return;
+                    if (!hdCover && hdRe.test(src)) hdCover = normalize(src);
+                    if (!cover && coverRe.test(src)) cover = normalize(src);
                 });
-                if (!$picked) $picked = $(img_array[img_array.length - 1]);
-                let new_img_src = srcOf($picked[0]);
-                return new_img_src ? normalize(new_img_src) : null;
+                let lastSrc = srcOf(img_array[img_array.length - 1]);
+                return { hdCover: hdCover, cover: cover, lastSample: lastSrc ? normalize(lastSrc) : null };
             }
             function fetchArticle(url) {
                 return Common.request(url, "https://pixhost.to/", 15000).then((result) => {
@@ -994,9 +995,9 @@
                     // Bing 可能返回无关站点，只解析 blogjav 页面
                     if (result.finalUrl && result.finalUrl.search(/blogjav\.net/i) < 0) return null;
                     let doc = Common.parsetext(result.responseText);
-                    let imgUrl = parseImgUrl(doc);
-                    if (imgUrl) console.log("blogjav获取的图片地址:" + imgUrl);
-                    return imgUrl;
+                    let imgs = parseImgs(doc);
+                    if (imgs && (imgs.hdCover || imgs.cover)) console.log("blogjav获取的图片地址:" + (imgs.hdCover || imgs.cover));
+                    return imgs;
                 });
             }
             function searchBlogJavSite() {
@@ -1052,10 +1053,22 @@
             .then(url => {
                 if (!url || url.length === 0) return null;
                 return fetchArticle(url);
-            }).then(imgUrl => {
-                if (imgUrl) return imgUrl;
+            }).then(imgs => {
+                if (imgs) return imgs;
                 // Bing 可能索引到已改名的 404 地址，回退到 blogjav 站内搜索
                 return searchBlogJavSite();
+            });
+        }
+        /**
+         * 根据番号从blogjav获取大预览图Url
+         * @param {string} avid av唯一码
+         * @returns {Promise} 大预览图Url地址
+         */
+        static getBigPreviewImgUrlFromBlogjav(avid) {
+            return Common.getBlogJavPreviewImages(avid).then(imgs => {
+                if (!imgs) return null;
+                // 优先 1080p 封面，找不到再取最后一张样张
+                return imgs.hdCover || imgs.lastSample;
             });
         }
         /**
@@ -3156,22 +3169,29 @@
                         $('#hobby_div_left').append($('#video_favorite_edit'));
                     }
 
-                    // blogjav 1080p 封面追加到 10 张样张后面，复用浮层的缩放/拖动
-                    Common.getBigPreviewImgUrlFromBlogjav(Common.getAvCode(AVID)).then(imgUrl => {
-                        if (!imgUrl) return;
-                        // 复用前面样张的尺寸/样式，避免 1080p 原图把整行撑大
+                    // blogjav 1080p 封面与普通封面追加到 10 张样张后面，复用浮层的缩放/拖动
+                    Common.getBlogJavPreviewImages(Common.getAvCode(AVID)).then(imgs => {
+                        if (!imgs) return;
+                        // 复用前面样张的尺寸/样式，避免原图把整行撑大
                         let $ref = $('.previewthumbs img').first();
-                        let $extra = ($ref.length ? $ref.clone() : $('<img>'))
-                            .removeAttr('id srcset sizes data-src data-lazy-src onclick')
-                            .attr('src', imgUrl)
-                            .attr('alt', '1080p 封面')
-                            .css('cursor', 'zoom-in');
-                        $extra.on('click', function (e) {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            openPreview(this.src);
-                        });
-                        $('.previewthumbs').eq(0).append($extra);
+                        let appendedUrls = [];
+                        let appendExtraImg = function (imgUrl, alt) {
+                            if (!imgUrl || appendedUrls.indexOf(imgUrl) >= 0) return;
+                            appendedUrls.push(imgUrl);
+                            let $extra = ($ref.length ? $ref.clone() : $('<img>'))
+                                .removeAttr('id srcset sizes data-src data-lazy-src onclick')
+                                .attr('src', imgUrl)
+                                .attr('alt', alt)
+                                .css('cursor', 'zoom-in');
+                            $extra.on('click', function (e) {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                openPreview(this.src);
+                            });
+                            $('.previewthumbs').eq(0).append($extra);
+                        };
+                        appendExtraImg(imgs.hdCover || imgs.lastSample, '1080p 封面');
+                        appendExtraImg(imgs.cover, '封面');
                     });
 
                     // 挊
