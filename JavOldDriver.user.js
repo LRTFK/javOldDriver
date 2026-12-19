@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name         JAV老司机
 // @namespace    https://sleazyfork.org/zh-CN/users/25794
-// @version      3.9.9
+// @version      3.10.0
 // @supportURL   https://sleazyfork.org/zh-CN/scripts/25781/feedback
 // @source       https://github.com/hobbyfang/javOldDriver
-// @description  JAV老司机神器,支持各Jav老司机站点。拥有高效浏览Jav的页面排版，JAV高清预览大图，JAV列表无限滚动自动加载，合成“挊”的自动获取JAV磁链接，一键自动115离线下载。。。。没时间解释了，快上车！
+// @description  JAV老司机神器,支持各Jav老司机站点。拥有高效浏览Jav的页面排版，JAV高清预览大图，JAV列表无限滚动自动加载，合成“挊”的自动获取JAV磁链接，一键自动115离线下载，番号详情页一键搜索/保存中文字幕。。。。没时间解释了，快上车！
 // @author       Hobby
 
 // @require      https://lib.baomitu.com/jquery/2.2.4/jquery.min.js
@@ -78,6 +78,7 @@
 // 已知问题：javlib加了Cloudflare防御，目前更新版本利用新网址列表功能已经复活8成以上，代价是2秒左右刷新一个列表的番号。目前只能这样了。
 //          如有更优方案，可留言反馈。另外blogjav站已经能访问了，但新番号基本无预览图了，就做一个备用预览大图源吧。
 
+// v3.10.0 番号详情页新增“字幕下载”按钮：迅雷字幕库 + subtitlecat 搜索，自动识别简繁与格式，直接保存字幕文件。
 // v3.9.9  样张放大浮层支持滚轮和按钮缩放，拖动、点击关闭保持。
 // v3.9.8  blogjav 1080p 样张复用前10张的尺寸与样式，避免显示过大。
 // v3.9.7  javdb默认域名改为javdb.com；blogjav 1080p封面追加到样张行，支持缩放拖动。
@@ -162,6 +163,48 @@
         /FHDC/i,
     ];
 
+    // 字幕搜索配置
+    const SUBTITLE_XUNLEI_API = 'https://api-shoulei-ssl.xunlei.com/oracle/subtitle';
+    const SUBTITLE_XUNLEI_CDN_HOST = 'subtitle.v.geilijiasu.com';
+    const SUBTITLECAT_BASE = 'https://www.subtitlecat.com/';
+    const SUBTITLE_PROXY_HINT = '127.0.0.1:7890';
+    const SUBTITLE_MAX_BYTES = 5000000;
+    const SUBTITLE_MAX_VARIANTS = 3;
+    const SUBTITLE_MAX_XUNLEI_REQUESTS = 3;
+    const SUBTITLE_MAX_SUBTITLECAT_SEARCHES = 2;
+    const SUBTITLE_MAX_SUBTITLECAT_DETAILS = 4;
+    const SUBTITLE_BEST_MAX_ATTEMPTS = 3;
+    const SUBTITLE_FORMAT_RANK = { srt: 5, ass: 4, ssa: 3, vtt: 2, sub: 1 };
+    const SUBTITLE_LANGUAGE_RANK = { 'zh-CN': 3, 'zh-TW': 2, unknown: 1 };
+    // 常用简繁字对，用于判断字幕正文语言
+    const SUBTITLE_VARIANT_PAIRS = [
+        ['这', '這'], ['个', '個'], ['们', '們'], ['来', '來'], ['时', '時'],
+        ['说', '說'], ['为', '為'], ['国', '國'], ['爱', '愛'], ['会', '會'],
+        ['对', '對'], ['开', '開'], ['关', '關'], ['么', '麼'], ['儿', '兒'],
+        ['东', '東'], ['车', '車'], ['见', '見'], ['听', '聽'], ['觉', '覺'],
+        ['让', '讓'], ['给', '給'], ['还', '還'], ['没', '沒'], ['样', '樣'],
+        ['动', '動'], ['话', '話'], ['实', '實'], ['现', '現'], ['发', '發'],
+        ['后', '後'], ['里', '裡'], ['过', '過'], ['从', '從'], ['吗', '嗎'],
+        ['门', '門'], ['马', '馬'], ['头', '頭'], ['长', '長'], ['问', '問'],
+        ['间', '間'], ['电', '電'], ['语', '語'], ['读', '讀'], ['写', '寫'],
+        ['书', '書'], ['学', '學'], ['风', '風'], ['飞', '飛'], ['云', '雲'],
+        ['汉', '漢'], ['谁', '誰'], ['请', '請'], ['谢', '謝'], ['帮', '幫'],
+        ['难', '難'], ['应', '應'], ['该', '該'], ['无', '無'], ['万', '萬'],
+        ['专', '專'], ['业', '業'], ['乐', '樂'], ['习', '習'], ['买', '買'],
+        ['卖', '賣'], ['饭', '飯'], ['馆', '館'], ['点', '點'], ['热', '熱'],
+        ['亲', '親'], ['观', '觀'], ['欢', '歡'], ['气', '氣'], ['岁', '歲'],
+        ['药', '藥'], ['医', '醫'], ['师', '師'], ['团', '團'], ['员', '員'],
+        ['钱', '錢'], ['铁', '鐵'], ['阳', '陽'], ['队', '隊'], ['际', '際'],
+        ['随', '隨'], ['双', '雙'], ['边', '邊'], ['达', '達'], ['运', '運'],
+        ['进', '進'], ['远', '遠'], ['连', '連'], ['选', '選'], ['题', '題']
+    ];
+    const SUBTITLE_SIMPLIFIED_CHARS = new Set(SUBTITLE_VARIANT_PAIRS.map(pair => pair[0]));
+    const SUBTITLE_TRADITIONAL_CHARS = new Set(SUBTITLE_VARIANT_PAIRS.map(pair => pair[1]));
+    const SUBTITLE_COMMON_CHINESE = new Set('的了是不在我你他她这那吗呢就都也很要会说看好'.split(''));
+    const SUBTITLE_HAN_CHAR_RE = /[㐀-䶿一-鿿豈-﫿]/;
+    const SUBTITLE_HAN_ALL_RE = /[㐀-䶿一-鿿豈-﫿]/g;
+    const SUBTITLE_KANA_ALL_RE = /[぀-ヿ]/g;
+
     /**
      * 按版本偏好稳定排序：命中的按 PREFERRED_MAGNET_PATTERNS 顺序靠前，
      * 未命中的保持站点原始顺序并排在最后。
@@ -195,6 +238,12 @@
     let javDb;
     // 表
     let myMovie;
+    // 字幕面板状态
+    let subtitleActiveState = null;
+    let subtitleLastFocus = null;
+    let subtitleStyleInjected = false;
+    let subtitleKeywordPatternCache = Object.create(null);
+    let subtitleOverlayEl = null;
 
     /**
      * 对Date的扩展，将 Date 转化为指定格式的String
@@ -327,6 +376,13 @@
                 GM_setValue('search_index', GM_getValue('nyaa_url'));
                 GM_setValue('javOldDriver_nyaa_migrated', true);
             }
+            // 字幕下载开关：只在未定义时初始化，避免版本升级重置用户选择
+            if (GM_getValue('subtitle_button', undefined) === undefined) {
+                GM_setValue('subtitle_button', 1);
+            }
+            if (GM_getValue('subtitlecat_enable', undefined) === undefined) {
+                GM_setValue('subtitlecat_enable', 1);
+            }
             GM_setValue("javOldDriver_version", GM_info.script.version);
 
             GM_registerMenuCommand('设置', () => { Common.openSystemConfig() });
@@ -340,11 +396,15 @@
             }
             let nyaa_first_true = GM_getValue('nyaa_first', 1) !== 0 ? 'checked' : '';
             let preferred_sort_true = GM_getValue('preferred_sort', 1) !== 0 ? 'checked' : '';
+            let subtitle_button_true = GM_getValue('subtitle_button', 1) !== 0 ? 'checked' : '';
+            let subtitlecat_true = GM_getValue('subtitlecat_enable', 1) !== 0 ? 'checked' : '';
 
             let dom = `<div>
                        <label class="tm-setting">jav各站开启瀑布流(自动加载下一页)<input type="checkbox" id="scroll_true" ${scroll_true} class="tm-checkbox"></label>
                        <label class="tm-setting">磁链搜索NYAA优先<input type="checkbox" id="nyaa_first" ${nyaa_first_true} class="tm-checkbox"></label>
                        <label class="tm-setting">磁链按版本偏好排序<input type="checkbox" id="preferred_sort" ${preferred_sort_true} class="tm-checkbox"></label>
+                       <label class="tm-setting">详情页显示字幕下载<input type="checkbox" id="subtitle_button" ${subtitle_button_true} class="tm-checkbox"></label>
+                       <label class="tm-setting">字幕搜索包含字幕猫<input type="checkbox" id="subtitlecat_enable" ${subtitlecat_true} class="tm-checkbox"></label>
                     <label class="tm-setting">javdb网址<input type="text" id="javdb_url" class="tm-text" value="${GM_getValue('javdb_url')}"></label>
                        <label class="tm-setting">btsow网址<input type="text" id="btsow_url" class="tm-text" value="${GM_getValue('btsow_url')}"></label>
                        <label class="tm-setting">btdig网址<input type="text" id="btdig_url" class="tm-text" value="${GM_getValue('btdig_url')}"></label>
@@ -376,6 +436,8 @@
                     GM_setValue('avsox_url', $('#avsox_url').val());
                     GM_setValue('nyaa_first', $('#nyaa_first')[0].checked ? 1 : 0);
                     GM_setValue('preferred_sort', $('#preferred_sort')[0].checked ? 1 : 0);
+                    GM_setValue('subtitle_button', $('#subtitle_button')[0].checked ? 1 : 0);
+                    GM_setValue('subtitlecat_enable', $('#subtitlecat_enable')[0].checked ? 1 : 0);
                     if ($('#nyaa_first')[0].checked) {
                         GM_setValue('search_index', GM_getValue('nyaa_url'));
                     }
@@ -518,9 +580,69 @@
         }
 
         /**
+         * 发起二进制请求（字幕文件等），始终 resolve
+         * @param {string} url 请求地址
+         * @param {string} referrerStr
+         * @param {number} timeoutInt 超时毫秒数
+         * @returns {Promise}
+         */
+        static requestBytes(url, referrerStr, timeoutInt) {
+            return new Promise((resolve) => {
+                console.log(`发起二进制请求：${url}`);
+                GM_xmlhttpRequest({
+                    url,
+                    method: 'GET',
+                    headers: {
+                        "Cache-Control": "no-cache",
+                        "Accept": "*/*",
+                        referrer: referrerStr
+                    },
+                    responseType: 'arraybuffer',
+                    timeout: timeoutInt > 0 ? timeoutInt : 30000,
+                    onload: response => {
+                        let bytes = null;
+                        try {
+                            if (response.response instanceof ArrayBuffer) {
+                                bytes = new Uint8Array(response.response);
+                            } else if (response.response && ArrayBuffer.isView(response.response)) {
+                                bytes = new Uint8Array(
+                                    response.response.buffer,
+                                    response.response.byteOffset,
+                                    response.response.byteLength
+                                );
+                            }
+                        } catch (e) {
+                            console.log("二进制响应解析失败：", e);
+                            bytes = null;
+                        }
+                        response.loadstuts = response.status >= 200 && response.status < 300;
+                        response.bytes = bytes;
+                        resolve(response);
+                    },
+                    onabort: response => {
+                        response.loadstuts = false;
+                        response.bytes = null;
+                        resolve(response);
+                    },
+                    onerror: response => {
+                        response.loadstuts = false;
+                        response.bytes = null;
+                        resolve(response);
+                    },
+                    ontimeout: response => {
+                        console.log(`${url} ${timeoutInt > 0 ? timeoutInt : 30000}ms timeout`);
+                        response.loadstuts = false;
+                        response.bytes = null;
+                        resolve(response);
+                    }
+                });
+            });
+        }
+
+        /**
          * 发起网络请求
          * @param {*} details 对象参数
-         * @returns {Promise} 
+         * @returns {Promise}
          */
         static requestGM_XHR(details) {
             return new Promise((resolve, reject) => {
@@ -1235,6 +1357,1060 @@
             return ds;
         }
     };
+
+    /**
+     * 字幕搜索与下载：迅雷字幕库 + subtitlecat
+     */
+    class Subtitle {
+        static enabled() {
+            return GM_getValue('subtitle_button', 1) !== 0;
+        }
+
+        static subtitlecatEnabled() {
+            return GM_getValue('subtitlecat_enable', 1) !== 0;
+        }
+
+        static addStyle() {
+            if (subtitleStyleInjected) return;
+            subtitleStyleInjected = true;
+            GM_addStyle(`
+                #jav-sub-overlay {position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 2147483000; display: none; align-items: center; justify-content: center; padding: 16px; background: rgba(0,0,0,.62);}
+                #jav-sub-overlay.open {display: flex;}
+                #jav-sub-panel {width: 760px; max-width: 94vw; max-height: 80vh; display: flex; flex-direction: column; overflow: hidden; background: #fff !important; color: #222 !important; border-radius: 8px; box-shadow: 0 12px 40px rgba(0,0,0,.45); font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;}
+                #jav-sub-panel * {box-sizing: border-box;}
+                #jav-sub-head, #jav-sub-toolbar {display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid #eee; background: #fff;}
+                #jav-sub-title {font-weight: bold; font-size: 15px;}
+                #jav-sub-code {color: #666; font-weight: normal;}
+                #jav-sub-close {margin-left: auto; width: 28px; height: 28px; border: 0; border-radius: 4px; background: #f2f2f2 !important; color: #333 !important; font-size: 18px; line-height: 1; cursor: pointer;}
+                #jav-sub-status {display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 12px; border-bottom: 1px solid #eee;}
+                .jav-sub-source {padding: 2px 8px; border-radius: 10px; background: #f1f1f1; color: #444; font-size: 12px;}
+                .jav-sub-source.is-loading {background: #e8f0ff; color: #1d4ed8;}
+                .jav-sub-source.is-ok {background: #e6f7e9; color: #166534;}
+                .jav-sub-source.is-error {background: #ffecec; color: #a40000;}
+                .jav-sub-source.is-disabled {background: #f1f1f1; color: #777;}
+                #jav-sub-errors {padding: 0 12px; color: #a40000; font-size: 12px;}
+                #jav-sub-errors div {padding: 2px 0; word-break: break-all;}
+                #jav-sub-message {color: #555; font-size: 12px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
+                #jav-sub-message.is-error {color: #a40000;}
+                .jav-sub-btn {appearance: none; -webkit-appearance: none; border: 1px solid #cfcfcf; border-radius: 4px; background: #f7f7f7 !important; color: #222 !important; font: inherit; line-height: 1.2; padding: 4px 10px; cursor: pointer;}
+                .jav-sub-btn:hover:not(:disabled) {background: #fff !important;}
+                .jav-sub-btn:disabled {opacity: .55; cursor: default;}
+                #jav-sub-best {background: #0f766e !important; border-color: #0f766e; color: #fff !important; font-weight: bold;}
+                #jav-sub-body {overflow: auto; min-height: 80px;}
+                #jav-sub-table {width: 100%; border-collapse: collapse; table-layout: fixed; background: #fff !important;}
+                #jav-sub-table th, #jav-sub-table td {padding: 7px 8px; border-bottom: 1px solid #eee; background: transparent !important; color: #222 !important; text-align: left; vertical-align: middle; font-size: 12px;}
+                #jav-sub-table th {background: #fafafa !important; font-weight: bold;}
+                #jav-sub-table th:nth-child(1) {width: 70px;}
+                #jav-sub-table th:nth-child(3) {width: 60px;}
+                #jav-sub-table th:nth-child(4) {width: 52px;}
+                #jav-sub-table th:nth-child(5) {width: 70px;}
+                .jav-sub-badge {display: inline-block; padding: 1px 6px; border-radius: 8px; background: #eef2ff; color: #3730a3; font-size: 11px;}
+                .jav-sub-title-text {display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
+                #jav-sub-loading, #jav-sub-empty {padding: 22px 12px; text-align: center; color: #666;}
+                #jav-sub-entry {margin: 8px 0;}
+                #jav-sub-entry .jav-sub-trigger {color: #08c; cursor: pointer;}
+                #jav-sub-entry .button.jav-sub-trigger {color: #fff;}
+                body.jav-sub-lock {overflow: hidden !important;}
+            `);
+        }
+
+        static normalizeAvid(raw) {
+            let code = String(raw || '').replace(/\s+/g, ' ').trim().replace(/\s+/g, '');
+            try {
+                code = Common.getAvCode(code) || code;
+            } catch (e) {
+                console.log('番号规范化失败：', e);
+            }
+            return String(code || '').trim().toUpperCase();
+        }
+
+        static buildVariants(avid) {
+            let canonical = Subtitle.normalizeAvid(avid);
+            let variants = [];
+            let add = (value) => {
+                let code = String(value || '').trim().toUpperCase().replace(/\s+/g, '');
+                if (code && variants.indexOf(code) === -1) variants.push(code);
+            };
+            add(canonical);
+            add(String(avid || '').replace(/\s+/g, '').toUpperCase());
+            add(canonical.replace(/^[A-Z]?\d{3}(?=[A-Z])/, '').replace(/^\d+(?=[A-Z])/, ''));
+            add(canonical.replace(/-/g, ''));
+            return variants.slice(0, SUBTITLE_MAX_VARIANTS);
+        }
+
+        static compileKeywordPattern(keyword) {
+            let cacheKey = String(keyword || '').toUpperCase();
+            if (cacheKey in subtitleKeywordPatternCache) {
+                return subtitleKeywordPatternCache[cacheKey];
+            }
+            let compact = cacheKey.normalize('NFKC').replace(/[^0-9A-Z]+/g, '')
+                .replace(/\d+/g, (digits) => digits.replace(/^0+/, '') || '0');
+            if (!compact) {
+                subtitleKeywordPatternCache[cacheKey] = null;
+                return null;
+            }
+            // 允许可选的 3 位站点前缀（如 300MIUM-473 与 MIUM-473），不使用 lookbehind。
+            let pattern = '(?:^|[^0-9A-Z])(?:[A-Z]?\\d{3})?';
+            let previousWasDigit = false;
+            for (let i = 0; i < compact.length; i++) {
+                let ch = compact.charAt(i);
+                let isDigit = ch >= '0' && ch <= '9';
+                pattern += '[-_ ]*';
+                if (isDigit && !previousWasDigit) pattern += '0*';
+                pattern += ch;
+                previousWasDigit = isDigit;
+            }
+            // 允许紧贴的版本后缀：SNOS-422ch、SSIS468C、SNOS-449UC、SSIS-334LTX。
+            pattern += '(?:CH|C|UC|LTX|AI|HD|FHD|4K|VR)?(?![0-9A-Z])';
+            let compiled = null;
+            try {
+                compiled = new RegExp(pattern);
+            } catch (e) {
+                console.log('番号匹配正则生成失败：', e);
+            }
+            subtitleKeywordPatternCache[cacheKey] = compiled;
+            return compiled;
+        }
+
+        static keywordMatches(keyword, title) {
+            let pattern = Subtitle.compileKeywordPattern(keyword);
+            return pattern ? pattern.test(String(title || '').normalize('NFKC').toUpperCase()) : false;
+        }
+
+        static compactCode(value) {
+            return String(value || '').normalize('NFKC').toUpperCase().replace(/[^0-9A-Z]/g, '')
+                .replace(/\d+/g, (digits) => digits.replace(/^0+(?=\d)/, ''));
+        }
+
+        static exactCodeMatch(variant, title) {
+            let code = Subtitle.compactCode(variant);
+            if (!code) return false;
+            let titleCode = Subtitle.compactCode(title);
+            if (titleCode.indexOf(code) === 0) return true;
+            return new RegExp('^[A-Z]?[0-9]{3}' + code).test(titleCode);
+        }
+
+        static languageFromHint(hint) {
+            let text = String(hint || '').normalize('NFKC').toLowerCase();
+            if (/zh[-_ ]?cn|zh[-_ ]?hans|\bchs\b|\bsc\b|简体|简中|simplified/.test(text)) return 'zh-CN';
+            if (/zh[-_ ]?tw|zh[-_ ]?hant|\bcht\b|\btc\b|繁体|繁體|繁中|traditional/.test(text)) return 'zh-TW';
+            return null;
+        }
+
+        static languageFromHints(list) {
+            let hints = Array.isArray(list) ? list : [];
+            let foundCn = false;
+            let foundTw = false;
+            for (let i = 0; i < hints.length; i++) {
+                let language = Subtitle.languageFromHint(hints[i]);
+                if (language === 'zh-CN') foundCn = true;
+                if (language === 'zh-TW') foundTw = true;
+            }
+            return foundCn ? 'zh-CN' : (foundTw ? 'zh-TW' : null);
+        }
+
+        static compareCandidates(left, right) {
+            let diff = (SUBTITLE_LANGUAGE_RANK[right.language] || 0) - (SUBTITLE_LANGUAGE_RANK[left.language] || 0);
+            if (diff !== 0) return diff;
+            let leftExact = Subtitle.exactCodeMatch(left.matchedVariant, left.title) ? 1 : 0;
+            let rightExact = Subtitle.exactCodeMatch(right.matchedVariant, right.title) ? 1 : 0;
+            if (leftExact !== rightExact) return rightExact - leftExact;
+            diff = (SUBTITLE_FORMAT_RANK[right.format] || 0) - (SUBTITLE_FORMAT_RANK[left.format] || 0);
+            if (diff !== 0) return diff;
+            let sourceRank = left.source === 'xunlei' ? 0 : 1;
+            let rightSourceRank = right.source === 'xunlei' ? 0 : 1;
+            if (sourceRank !== rightSourceRank) return sourceRank - rightSourceRank;
+            diff = (Number(right.score) || 0) - (Number(left.score) || 0);
+            if (diff !== 0) return diff;
+            return left.order - right.order;
+        }
+
+        static rankCandidates(list) {
+            return list.slice().sort(Subtitle.compareCandidates);
+        }
+
+        static findCandidate(state, id) {
+            for (let i = 0; i < state.candidates.length; i++) {
+                if (state.candidates[i].id === id) return state.candidates[i];
+            }
+            return null;
+        }
+
+        static newState(avid) {
+            return {
+                avid: Subtitle.normalizeAvid(avid),
+                variants: Subtitle.buildVariants(avid),
+                candidates: [],
+                seenKeys: Object.create(null),
+                nextId: 0,
+                nextOrder: 0,
+                sourceStatus: { xunlei: 'waiting', subtitlecat: 'waiting' },
+                sourceErrors: { xunlei: [], subtitlecat: [] },
+                pending: 0,
+                message: '',
+                messageError: false,
+                bestBusy: false,
+                downloading: Object.create(null),
+                cancelled: false
+            };
+        }
+
+        static mergeOne(state, candidate) {
+            if (!candidate || !candidate.downloadUrl) return false;
+            // 迅雷同一文件常以不同 gcid 返回，按名称/格式/时长折叠，只展示一条。
+            let dedupeKey = candidate.source === 'xunlei'
+                ? 'x|' + String(candidate.title || '').toLowerCase() + '|' + candidate.format + '|' + (candidate.durationMs || 0)
+                : 'u|' + candidate.downloadUrl;
+            if (state.seenKeys[dedupeKey]) {
+                let existing = state.seenKeys[dedupeKey];
+                if (existing.language === 'unknown' && candidate.language !== 'unknown') {
+                    existing.language = candidate.language;
+                }
+                return false;
+            }
+            candidate.id = 'c' + (++state.nextId);
+            candidate.order = state.nextOrder++;
+            state.seenKeys[dedupeKey] = candidate;
+            state.candidates.push(candidate);
+            return true;
+        }
+
+        static async runSearches(state) {
+            state.pending = 1;
+            state.sourceStatus.xunlei = 'loading';
+            Subtitle.renderPanel(state);
+            try {
+                await Subtitle.searchXunlei(state);
+            } catch (e) {
+                state.sourceStatus.xunlei = 'failed';
+                state.sourceErrors.xunlei.push('迅雷搜索异常：' + (e && e.message ? e.message : String(e)));
+            }
+            if (state.cancelled || subtitleActiveState !== state) return;
+            state.pending = 0;
+            Subtitle.renderPanel(state);
+
+            if (!Subtitle.subtitlecatEnabled()) {
+                state.sourceStatus.subtitlecat = 'disabled';
+                Subtitle.renderPanel(state);
+                return;
+            }
+
+            state.pending = 1;
+            state.sourceStatus.subtitlecat = 'loading';
+            Subtitle.renderPanel(state);
+            try {
+                await Subtitle.searchSubtitlecat(state);
+            } catch (e) {
+                state.sourceStatus.subtitlecat = 'failed';
+                state.sourceErrors.subtitlecat.push('字幕猫搜索异常：' + (e && e.message ? e.message : String(e)));
+            }
+            if (state.cancelled || subtitleActiveState !== state) return;
+            state.pending = 0;
+            Subtitle.renderPanel(state);
+        }
+
+        static async searchXunlei(state) {
+            let variants = state.variants.slice(0, SUBTITLE_MAX_XUNLEI_REQUESTS);
+            let succeeded = 0;
+            let added = 0;
+            for (let i = 0; i < variants.length; i++) {
+                if (state.cancelled) return;
+                let variant = variants[i];
+                let url = SUBTITLE_XUNLEI_API + '?gcid=&cid=&name=' + encodeURIComponent(variant);
+                let response = null;
+                try {
+                    response = await Common.request(url, 'https://api-shoulei-ssl.xunlei.com/', 10000);
+                } catch (e) {
+                    state.sourceErrors.xunlei.push(variant + '：请求异常');
+                    continue;
+                }
+                if (!response || !response.loadstuts || !(response.status >= 200 && response.status < 300)) {
+                    state.sourceErrors.xunlei.push(variant + '：请求失败' + (response && response.status ? '（HTTP ' + response.status + '）' : ''));
+                    continue;
+                }
+                succeeded++;
+                let parsed = Subtitle.parseXunlei(response.responseText);
+                if (parsed.error) {
+                    state.sourceErrors.xunlei.push(variant + '：' + parsed.error);
+                }
+                for (let j = 0; j < parsed.items.length; j++) {
+                    let item = parsed.items[j];
+                    if (!Subtitle.keywordMatches(variant, item.name)) continue;
+                    let candidate = Subtitle.xunleiItemToCandidate(item, variant);
+                    if (candidate && Subtitle.mergeOne(state, candidate)) added++;
+                }
+                if (added > 0) {
+                    state.sourceStatus.xunlei = 'ok';
+                    Subtitle.renderPanel(state);
+                }
+            }
+            state.sourceStatus.xunlei = added > 0 ? 'ok' : (succeeded > 0 ? 'no_result' : 'failed');
+            Subtitle.renderPanel(state);
+        }
+
+        static parseXunlei(text) {
+            let data = null;
+            try {
+                data = JSON.parse(String(text || '').replace(/^﻿/, ''));
+            } catch (e) {
+                return { items: [], error: '返回不是 JSON' };
+            }
+            if (!data || (data.code !== 0 && data.code !== '0')) {
+                return { items: [], error: '接口 code=' + (data && data.code) };
+            }
+            let list = data.data;
+            if (list && !Array.isArray(list) && Array.isArray(list.list)) {
+                list = list.list;
+            }
+            if (!Array.isArray(list)) {
+                return { items: [], error: '响应 data 不是数组' };
+            }
+            let items = [];
+            for (let i = 0; i < list.length; i++) {
+                let raw = list[i];
+                if (!raw || typeof raw !== 'object') continue;
+                let url = String(raw.url || raw.link || raw.download_url || '').trim();
+                let name = String(raw.name || raw.filename || raw.title || '').trim();
+                if (!url || !name) continue;
+                let ext = String(raw.ext || '').replace(/^\./, '').toLowerCase() ||
+                    Subtitle.extensionOf(url) || Subtitle.extensionOf(name);
+                if (!SUBTITLE_FORMAT_RANK[ext]) continue;
+                let languages = Array.isArray(raw.languages) ? raw.languages :
+                    (typeof raw.languages === 'string' ? raw.languages.split(/[,/|、]/) : []);
+                let language = Subtitle.languageFromHints(languages) ||
+                    Subtitle.languageFromHint(name + ' ' + String(raw.simple_name || '')) || 'unknown';
+                let duration = Number(raw.duration);
+                items.push({
+                    url: url,
+                    name: name,
+                    ext: ext,
+                    language: language,
+                    durationMs: isFinite(duration) && duration > 0 ? duration : 0,
+                    score: Number(raw.score) || 0
+                });
+            }
+            return { items: items, error: '' };
+        }
+
+        static extensionOf(value) {
+            let text = String(value || '').split(/[?#]/)[0];
+            let match = text.match(/\.([a-z0-9]{2,5})$/i);
+            return match ? match[1].toLowerCase() : '';
+        }
+
+        static isAllowedXunleiUrl(url) {
+            try {
+                let parsed = new URL(url, location.href);
+                return parsed.protocol === 'https:' &&
+                    parsed.hostname === SUBTITLE_XUNLEI_CDN_HOST &&
+                    !parsed.username && !parsed.password &&
+                    (parsed.port === '' || parsed.port === '443');
+            } catch (e) {
+                return false;
+            }
+        }
+
+        static xunleiItemToCandidate(item, variant) {
+            if (!Subtitle.isAllowedXunleiUrl(item.url)) return null;
+            return {
+                source: 'xunlei',
+                language: item.language,
+                format: item.ext,
+                title: item.name,
+                matchedVariant: variant,
+                detailUrl: SUBTITLE_XUNLEI_API + '?name=' + encodeURIComponent(variant),
+                downloadUrl: item.url,
+                durationMs: item.durationMs,
+                score: item.score
+            };
+        }
+
+        static async searchSubtitlecat(state) {
+            let variants = state.variants.slice(0, SUBTITLE_MAX_SUBTITLECAT_SEARCHES);
+            let matched = [];
+            let seenHref = Object.create(null);
+            let failures = [];
+            let succeeded = 0;
+            let chineseLinks = 0;
+
+            for (let i = 0; i < variants.length; i++) {
+                if (state.cancelled) return;
+                let variant = variants[i];
+                let url = SUBTITLECAT_BASE + 'index.php?search=' + encodeURIComponent(variant);
+                let response = null;
+                try {
+                    response = await Common.request(url, SUBTITLECAT_BASE, 12000);
+                } catch (e) {
+                    failures.push(variant + '：请求异常');
+                    continue;
+                }
+                if (!response || !response.loadstuts || !(response.status >= 200 && response.status < 300)) {
+                    failures.push(variant + '：请求失败' + (response && response.status ? '（HTTP ' + response.status + '）' : ''));
+                    continue;
+                }
+                succeeded++;
+                let parsed = Subtitle.parseSubtitlecatSearch(response.responseText);
+                if (parsed.blocked) {
+                    failures.push(variant + '：站点返回验证页');
+                    continue;
+                }
+                for (let j = 0; j < parsed.results.length; j++) {
+                    let result = parsed.results[j];
+                    if (!Subtitle.keywordMatches(variant, result.title)) continue;
+                    let detailUrl = '';
+                    try {
+                        detailUrl = new URL(result.href, SUBTITLECAT_BASE).href;
+                    } catch (e) {
+                        continue;
+                    }
+                    if (seenHref[detailUrl]) continue;
+                    seenHref[detailUrl] = true;
+                    matched.push({ detailUrl: detailUrl, title: result.title, variant: variant });
+                }
+            }
+
+            let details = matched.slice(0, SUBTITLE_MAX_SUBTITLECAT_DETAILS);
+            let added = 0;
+            for (let i = 0; i < details.length; i++) {
+                if (state.cancelled) return;
+                let entry = details[i];
+                let response = null;
+                try {
+                    response = await Common.request(entry.detailUrl, SUBTITLECAT_BASE, 12000);
+                } catch (e) {
+                    failures.push(entry.title + '：详情请求异常');
+                    continue;
+                }
+                if (!response || !response.loadstuts || !(response.status >= 200 && response.status < 300)) {
+                    failures.push(entry.title + '：详情请求失败' + (response && response.status ? '（HTTP ' + response.status + '）' : ''));
+                    continue;
+                }
+                let links = Subtitle.findSubtitlecatDownloads(response.responseText);
+                let languages = ['zh-CN', 'zh-TW'];
+                for (let j = 0; j < languages.length; j++) {
+                    let language = languages[j];
+                    let href = language === 'zh-CN' ? links.zhCN : links.zhTW;
+                    if (!href) continue;
+                    let downloadUrl = '';
+                    try {
+                        downloadUrl = new URL(href, entry.detailUrl).href;
+                    } catch (e) {
+                        continue;
+                    }
+                    if (!Subtitle.isAllowedSubtitlecatUrl(downloadUrl)) continue;
+                    chineseLinks++;
+                    let ext = Subtitle.extensionOf(downloadUrl);
+                    if (!SUBTITLE_FORMAT_RANK[ext]) ext = 'srt';
+                    if (Subtitle.mergeOne(state, {
+                        source: 'subtitlecat',
+                        language: language,
+                        format: ext,
+                        title: entry.title,
+                        matchedVariant: entry.variant,
+                        detailUrl: entry.detailUrl,
+                        downloadUrl: downloadUrl,
+                        durationMs: 0,
+                        score: 0
+                    })) {
+                        added++;
+                    }
+                }
+                if (added > 0) {
+                    state.sourceStatus.subtitlecat = 'ok';
+                    Subtitle.renderPanel(state);
+                }
+            }
+
+            state.sourceErrors.subtitlecat = failures.slice();
+            if (added > 0) {
+                state.sourceStatus.subtitlecat = 'ok';
+            } else if (succeeded === 0) {
+                state.sourceStatus.subtitlecat = 'failed';
+            } else if (matched.length > 0 && chineseLinks === 0) {
+                state.sourceStatus.subtitlecat = failures.length > 0 ? 'failed' : 'no_chinese';
+            } else {
+                state.sourceStatus.subtitlecat = 'no_result';
+            }
+            if (failures.length > 0) {
+                state.sourceErrors.subtitlecat.push('直连可能被阻断，可开启本地代理 ' + SUBTITLE_PROXY_HINT + ' 后重试');
+            }
+            Subtitle.renderPanel(state);
+        }
+
+        static parseSubtitlecatSearch(html) {
+            let text = String(html || '');
+            let doc = null;
+            try {
+                doc = Common.parsetext(text);
+            } catch (e) {
+                return { blocked: false, results: [] };
+            }
+            if (!doc) return { blocked: false, results: [] };
+            let hasTable = doc.querySelector('table.sub-table') !== null;
+            if (!hasTable && /Just a moment|cf-browser-verification|Attention Required|challenge-platform/i.test(text)) {
+                return { blocked: true, results: [] };
+            }
+            let results = [];
+            let seen = Object.create(null);
+            let tables = doc.querySelectorAll('table.sub-table');
+            for (let i = 0; i < tables.length; i++) {
+                let table = tables[i];
+                let style = String(table.getAttribute('style') || '').toLowerCase();
+                if (/display\s*:\s*none/.test(style) || table.hasAttribute('hidden')) continue;
+                let links = table.querySelectorAll('tr td a[href]');
+                for (let j = 0; j < links.length; j++) {
+                    let link = links[j];
+                    let href = String(link.getAttribute('href') || '').trim();
+                    let title = String(link.textContent || '').trim();
+                    if (!href || !title || seen[href]) continue;
+                    if (!/(^|\/)subs\//i.test(href)) continue;
+                    seen[href] = true;
+                    results.push({ href: href, title: title });
+                }
+            }
+            return { blocked: false, results: results };
+        }
+
+        static findSubtitlecatDownloads(html) {
+            let doc = null;
+            try {
+                doc = Common.parsetext(String(html || ''));
+            } catch (e) {
+                return { zhCN: null, zhTW: null };
+            }
+            if (!doc) return { zhCN: null, zhTW: null };
+            let pick = (language) => {
+                let direct = doc.querySelector('a.green-link#download_' + language);
+                if (direct) {
+                    let href = direct.getAttribute('href');
+                    if (href) return href;
+                }
+                let links = doc.querySelectorAll('a.green-link');
+                for (let i = 0; i < links.length; i++) {
+                    let link = links[i];
+                    let href = String(link.getAttribute('href') || '').trim();
+                    if (!href) continue;
+                    let id = String(link.getAttribute('id') || '');
+                    if (id.slice(-(language.length + 1)) === '_' + language) return href;
+                    if (href.toLowerCase().indexOf('-' + language.toLowerCase() + '.srt') !== -1) return href;
+                }
+                return null;
+            };
+            return { zhCN: pick('zh-CN'), zhTW: pick('zh-TW') };
+        }
+
+        static isAllowedSubtitlecatUrl(url) {
+            try {
+                let parsed = new URL(url, SUBTITLECAT_BASE);
+                return parsed.protocol === 'https:' &&
+                    /(^|\.)subtitlecat\.com$/i.test(parsed.hostname) &&
+                    !parsed.username && !parsed.password;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        static decodeSubtitle(bytes) {
+            if (bytes.length >= 3 && bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF) {
+                return { text: new TextDecoder('utf-8').decode(bytes), encoding: 'utf-8' };
+            }
+            if (bytes.length >= 2 && bytes[0] === 0xFF && bytes[1] === 0xFE) {
+                return { text: new TextDecoder('utf-16le').decode(bytes), encoding: 'utf-16le' };
+            }
+            if (bytes.length >= 2 && bytes[0] === 0xFE && bytes[1] === 0xFF) {
+                return { text: new TextDecoder('utf-16be').decode(bytes), encoding: 'utf-16be' };
+            }
+            try {
+                return { text: new TextDecoder('utf-8', { fatal: true }).decode(bytes), encoding: 'utf-8' };
+            } catch (e) {
+                // 继续尝试中文常见编码。
+            }
+            let decoded = [];
+            let encodings = ['gb18030', 'big5'];
+            for (let i = 0; i < encodings.length; i++) {
+                try {
+                    let text = new TextDecoder(encodings[i]).decode(bytes);
+                    decoded.push({ text: text, encoding: encodings[i], score: Subtitle.scoreChineseText(text) });
+                } catch (e) {
+                    console.log('字幕编码不可用：' + encodings[i]);
+                }
+            }
+            decoded.sort((left, right) => right.score - left.score);
+            if (decoded.length > 0 && decoded[0].score > 0) return decoded[0];
+            return { text: new TextDecoder('utf-8').decode(bytes), encoding: 'utf-8-fallback' };
+        }
+
+        static scoreChineseText(text) {
+            let score = 0;
+            for (let i = 0; i < text.length; i++) {
+                let ch = text.charAt(i);
+                if (SUBTITLE_COMMON_CHINESE.has(ch)) {
+                    score += 5;
+                } else if (SUBTITLE_SIMPLIFIED_CHARS.has(ch) || SUBTITLE_TRADITIONAL_CHARS.has(ch)) {
+                    score += 2;
+                } else if (SUBTITLE_HAN_CHAR_RE.test(ch)) {
+                    score += 1;
+                }
+            }
+            return score;
+        }
+
+        static detectFormatFromText(text) {
+            let sample = String(text || '').replace(/^﻿/, '').slice(0, 8000);
+            if (/^WEBVTT/.test(sample)) return 'vtt';
+            if (/\[Script Info\]|\[Events\]|^\s*Dialogue:/im.test(sample)) {
+                return /\[V4 Styles\]/.test(sample) ? 'ssa' : 'ass';
+            }
+            if (/-->/.test(sample) && /^\s*\d+\s*$/m.test(sample)) return 'srt';
+            if (/^\s*\{\d+\}\{\d+\}/m.test(sample)) return 'sub';
+            return null;
+        }
+
+        static detectChineseLanguage(text, hint) {
+            let normalized = String(text || '').normalize('NFKC')
+                .replace(/\{[^}]*\}/g, ' ')
+                .replace(/<[^>]*>/g, ' ');
+            let dialogueSample = [];
+            let lines = normalized.split(/\r?\n/);
+            for (let i = 0; i < lines.length && dialogueSample.length < 200; i++) {
+                let match = lines[i].match(/^\s*Dialogue:\s*(.*)$/i);
+                if (!match) continue;
+                let parts = match[1].split(',');
+                if (parts.length >= 10) dialogueSample.push(parts.slice(9).join(','));
+            }
+            if (dialogueSample.length > 0) normalized = dialogueSample.join(' ');
+
+            let hanCount = (normalized.match(SUBTITLE_HAN_ALL_RE) || []).length;
+            let kanaCount = (normalized.match(SUBTITLE_KANA_ALL_RE) || []).length;
+            let simplified = 0;
+            let traditional = 0;
+            let common = 0;
+            for (let i = 0; i < normalized.length; i++) {
+                let ch = normalized.charAt(i);
+                if (SUBTITLE_SIMPLIFIED_CHARS.has(ch)) {
+                    simplified++;
+                } else if (SUBTITLE_TRADITIONAL_CHARS.has(ch)) {
+                    traditional++;
+                }
+                if (SUBTITLE_COMMON_CHINESE.has(ch)) common++;
+            }
+            let hintLanguage = hint && hint !== 'unknown' ? (Subtitle.languageFromHint(hint) || hint) : null;
+            let isChinese = hanCount >= 20 &&
+                kanaCount / Math.max(1, hanCount) < 0.15 &&
+                (common >= 3 || hintLanguage !== null);
+            let language = null;
+            if (isChinese) {
+                if (simplified > traditional) {
+                    language = 'zh-CN';
+                } else if (traditional > simplified) {
+                    language = 'zh-TW';
+                } else {
+                    language = hintLanguage === 'zh-TW' ? 'zh-TW' : 'zh-CN';
+                }
+            }
+            return { isChinese: isChinese, language: language, hanCount: hanCount, kanaCount: kanaCount };
+        }
+
+        static validateBytes(bytes, candidate) {
+            if (!bytes || bytes.length === 0) return { ok: false, reason: 'empty' };
+            if (bytes.length > SUBTITLE_MAX_BYTES) return { ok: false, reason: 'too_large' };
+            let decoded = Subtitle.decodeSubtitle(bytes);
+            let text = decoded.text.replace(/^﻿/, '');
+            if (/^\s*<(?:!doctype|html|head|body)/i.test(text.slice(0, 512))) {
+                return { ok: false, reason: 'html' };
+            }
+            let format = Subtitle.detectFormatFromText(text);
+            if (!format) return { ok: false, reason: 'format' };
+            let detection = Subtitle.detectChineseLanguage(text, candidate.language);
+            let language = detection.language || (candidate.language !== 'unknown' ? candidate.language : '');
+            return {
+                ok: true,
+                bytes: bytes,
+                format: format,
+                language: language,
+                isChinese: detection.isChinese,
+                text: text
+            };
+        }
+
+        static sanitizeFilenamePart(value) {
+            let text = String(value || '').trim()
+                .replace(/[\\/:*?"<>|\r\n\t]/g, '-')
+                .replace(/\s+/g, '-')
+                .replace(/-+/g, '-')
+                .replace(/^[-. ]+|[-. ]+$/g, '');
+            return text.slice(0, 80);
+        }
+
+        static saveSubtitle(state, candidate, valid) {
+            let code = Subtitle.sanitizeFilenamePart(state.avid) || 'subtitle';
+            let filename = code + (valid.language ? '.' + valid.language : '') + '.' + valid.format;
+            let blob = new Blob([valid.bytes], { type: 'application/octet-stream' });
+            let objectUrl = URL.createObjectURL(blob);
+            let link = document.createElement('a');
+            link.href = objectUrl;
+            link.download = filename;
+            link.rel = 'noopener';
+            link.style.display = 'none';
+            document.body.appendChild(link);
+            link.click();
+            setTimeout(() => {
+                URL.revokeObjectURL(objectUrl);
+                if (link.parentNode) link.parentNode.removeChild(link);
+            }, 1000);
+            return filename;
+        }
+
+        static reasonText(reason, status) {
+            if (reason === 'empty') return '文件为空';
+            if (reason === 'too_large') return '文件超过 5MB';
+            if (reason === 'html') return '返回的是网页错误页';
+            if (reason === 'format') return '无法识别字幕格式';
+            if (reason === 'no_bytes') return '浏览器未返回二进制数据';
+            if (reason === 'busy') return '该字幕正在下载';
+            if (reason === 'network') return '网络错误或超时' + (status ? '（HTTP ' + status + '）' : '');
+            return '未知错误';
+        }
+
+        static async fetchAndValidate(candidate) {
+            let referrer = candidate.source === 'subtitlecat' ? SUBTITLECAT_BASE : 'https://api-shoulei-ssl.xunlei.com/';
+            let response = await Common.requestBytes(candidate.downloadUrl, referrer, 30000);
+            if (!response || !response.loadstuts) {
+                return { ok: false, reason: 'network', status: response && response.status ? response.status : 0 };
+            }
+            if (!response.bytes) return { ok: false, reason: 'no_bytes' };
+            return Subtitle.validateBytes(response.bytes, candidate);
+        }
+
+        static async downloadCandidate(state, candidate, fromBest) {
+            if (!candidate || state.downloading[candidate.id]) return { ok: false, reason: 'busy' };
+            state.downloading[candidate.id] = true;
+            state.message = '正在下载：' + candidate.title;
+            state.messageError = false;
+            Subtitle.renderPanel(state);
+
+            let result = null;
+            try {
+                result = await Subtitle.fetchAndValidate(candidate);
+            } catch (e) {
+                console.log('字幕下载失败：', e);
+                result = { ok: false, reason: 'network' };
+            }
+            delete state.downloading[candidate.id];
+
+            if (result.ok) {
+                try {
+                    let filename = Subtitle.saveSubtitle(state, candidate, result);
+                    state.message = '已下载：' + filename + (result.isChinese ? '' : '（内容可能不是中文字幕）');
+                    state.messageError = false;
+                    Common.notifiy('字幕下载', filename, icon);
+                } catch (e) {
+                    console.log('字幕保存失败：', e);
+                    state.message = '保存失败：' + (e && e.message ? e.message : String(e));
+                    state.messageError = true;
+                }
+            } else {
+                state.message = '下载失败：' + Subtitle.reasonText(result.reason, result.status);
+                state.messageError = true;
+            }
+            if (!state.cancelled && subtitleActiveState === state) {
+                Subtitle.renderPanel(state);
+            }
+            return result;
+        }
+
+        static async downloadBest(state) {
+            if (state.bestBusy || state.candidates.length === 0) return;
+            state.bestBusy = true;
+            state.message = '正在挑选最佳字幕…';
+            state.messageError = false;
+            Subtitle.renderPanel(state);
+
+            let ranked = Subtitle.rankCandidates(state.candidates);
+            let attempts = Math.min(ranked.length, SUBTITLE_BEST_MAX_ATTEMPTS);
+            let fallback = null;
+            for (let i = 0; i < attempts; i++) {
+                if (state.cancelled) break;
+                let candidate = ranked[i];
+                state.message = '正在尝试 ' + (i + 1) + '/' + attempts + '：' + candidate.title;
+                Subtitle.renderPanel(state);
+                let result = null;
+                try {
+                    result = await Subtitle.fetchAndValidate(candidate);
+                } catch (e) {
+                    result = { ok: false, reason: 'network' };
+                }
+                if (!result.ok || !result.isChinese) continue;
+                if (result.language === 'zh-CN') {
+                    fallback = { candidate: candidate, result: result };
+                    break;
+                }
+                if (!fallback) fallback = { candidate: candidate, result: result };
+            }
+
+            state.bestBusy = false;
+            if (fallback) {
+                try {
+                    let filename = Subtitle.saveSubtitle(state, fallback.candidate, fallback.result);
+                    state.message = '已下载：' + filename;
+                    state.messageError = false;
+                    Common.notifiy('字幕下载', filename, icon);
+                } catch (e) {
+                    console.log('字幕保存失败：', e);
+                    state.message = '保存失败：' + (e && e.message ? e.message : String(e));
+                    state.messageError = true;
+                }
+            } else {
+                state.message = '未找到中文字幕';
+                state.messageError = true;
+            }
+            if (!state.cancelled && subtitleActiveState === state) {
+                Subtitle.renderPanel(state);
+            }
+        }
+
+        static sourceStatusText(source, status, count) {
+            let name = source === 'xunlei' ? '迅雷' : '字幕猫';
+            if (status === 'waiting') return name + '：等待中';
+            if (status === 'loading') return name + '：搜索中…';
+            if (status === 'ok') return name + '：' + count + ' 条';
+            if (status === 'no_result') return name + '：无结果';
+            if (status === 'no_chinese') return name + '：无中文字幕';
+            if (status === 'failed') return name + '：失败';
+            if (status === 'disabled') return name + '：已关闭';
+            return name;
+        }
+
+        static statusClass(status) {
+            if (status === 'loading') return 'is-loading';
+            if (status === 'ok') return 'is-ok';
+            if (status === 'failed') return 'is-error';
+            if (status === 'disabled') return 'is-disabled';
+            return '';
+        }
+
+        static languageLabel(language) {
+            if (language === 'zh-CN') return '简体';
+            if (language === 'zh-TW') return '繁体';
+            return '未知';
+        }
+
+        static sourceLabel(source) {
+            return source === 'xunlei' ? '迅雷' : '字幕猫';
+        }
+
+        static ensurePanel() {
+            if (subtitleOverlayEl) {
+                // 页面被 SPA 重绘时，浮层可能脱离 body；这里补挂回去。
+                if (!document.documentElement.contains(subtitleOverlayEl[0])) {
+                    subtitleOverlayEl.appendTo(document.body);
+                }
+                return;
+            }
+            let html = `
+                <div id="jav-sub-overlay" aria-hidden="true">
+                    <div id="jav-sub-panel" role="dialog" aria-modal="true" aria-labelledby="jav-sub-title">
+                        <div id="jav-sub-head">
+                            <span id="jav-sub-title">字幕下载</span>
+                            <span id="jav-sub-code"></span>
+                            <button type="button" id="jav-sub-close" data-sub-action="close" aria-label="关闭">×</button>
+                        </div>
+                        <div id="jav-sub-status">
+                            <span class="jav-sub-source" data-source="xunlei">迅雷：等待中</span>
+                            <span class="jav-sub-source" data-source="subtitlecat">字幕猫：等待中</span>
+                        </div>
+                        <div id="jav-sub-errors"></div>
+                        <div id="jav-sub-toolbar">
+                            <button type="button" class="jav-sub-btn" id="jav-sub-best" data-sub-action="best">下载最佳</button>
+                            <span id="jav-sub-message"></span>
+                        </div>
+                        <div id="jav-sub-body">
+                            <table id="jav-sub-table">
+                                <thead><tr><th>来源</th><th>标题</th><th>语言</th><th>格式</th><th>操作</th></tr></thead>
+                                <tbody id="jav-sub-rows"></tbody>
+                            </table>
+                            <div id="jav-sub-loading">搜索中…</div>
+                            <div id="jav-sub-empty" style="display:none;">未找到可用字幕。</div>
+                        </div>
+                    </div>
+                </div>`;
+            subtitleOverlayEl = $(html).appendTo(document.body);
+            subtitleOverlayEl.on('click', function (e) {
+                if (e.target === this) Subtitle.closePanel();
+            });
+            subtitleOverlayEl.on('click', '[data-sub-action="close"]', function (e) {
+                e.preventDefault();
+                Subtitle.closePanel();
+            });
+            subtitleOverlayEl.on('click', '[data-sub-action="best"]', function (e) {
+                e.preventDefault();
+                if (subtitleActiveState) Subtitle.downloadBest(subtitleActiveState);
+            });
+            subtitleOverlayEl.on('click', '[data-sub-action="download"]', function (e) {
+                e.preventDefault();
+                let state = subtitleActiveState;
+                if (!state) return;
+                let candidate = Subtitle.findCandidate(state, $(this).attr('data-sub-id'));
+                if (candidate) Subtitle.downloadCandidate(state, candidate, false);
+            });
+        }
+
+        static openPanel(avid) {
+            if (!Subtitle.enabled()) return;
+            if (subtitleActiveState) Subtitle.closePanel();
+            Subtitle.addStyle();
+            Subtitle.ensurePanel();
+            let state = Subtitle.newState(avid);
+            subtitleActiveState = state;
+            subtitleLastFocus = document.activeElement;
+            $('body').addClass('jav-sub-lock');
+            $('#jav-sub-overlay').addClass('open').attr('aria-hidden', 'false');
+            $('#jav-sub-rows').empty();
+            $('#jav-sub-errors').empty();
+            $('#jav-sub-message').removeClass('is-error').text('');
+            $(document).off('keydown.javSub').on('keydown.javSub', function (e) {
+                if (e.key === 'Escape') Subtitle.closePanel();
+            });
+            Subtitle.renderPanel(state);
+            if (state.variants.length === 0) {
+                state.sourceStatus.xunlei = 'failed';
+                state.sourceStatus.subtitlecat = 'disabled';
+                state.message = '无法识别番号';
+                state.messageError = true;
+                Subtitle.renderPanel(state);
+                return;
+            }
+            Subtitle.runSearches(state);
+        }
+
+        static closePanel() {
+            if (subtitleActiveState) subtitleActiveState.cancelled = true;
+            subtitleActiveState = null;
+            $(document).off('keydown.javSub');
+            $('body').removeClass('jav-sub-lock');
+            if (subtitleOverlayEl) subtitleOverlayEl.removeClass('open').attr('aria-hidden', 'true');
+            if (subtitleLastFocus && document.documentElement.contains(subtitleLastFocus) && subtitleLastFocus.focus) {
+                try {
+                    subtitleLastFocus.focus();
+                } catch (e) {
+                    console.log('字幕面板焦点恢复失败：', e);
+                }
+            }
+            subtitleLastFocus = null;
+        }
+
+        static renderPanel(state) {
+            if (!state || subtitleActiveState !== state) return;
+            $('#jav-sub-title').text('字幕下载');
+            $('#jav-sub-code').text(state.avid ? '· ' + state.avid : '');
+            let sources = ['xunlei', 'subtitlecat'];
+            for (let i = 0; i < sources.length; i++) {
+                let source = sources[i];
+                let status = state.sourceStatus[source];
+                let count = 0;
+                for (let j = 0; j < state.candidates.length; j++) {
+                    if (state.candidates[j].source === source) count++;
+                }
+                $('#jav-sub-status .jav-sub-source[data-source="' + source + '"]')
+                    .text(Subtitle.sourceStatusText(source, status, count))
+                    .removeClass('is-loading is-ok is-error is-disabled')
+                    .addClass(Subtitle.statusClass(status))
+                    .attr('title', (state.sourceErrors[source] || []).join('；'));
+            }
+
+            let $errors = $('#jav-sub-errors').empty();
+            let allErrors = (state.sourceErrors.xunlei || []).concat(state.sourceErrors.subtitlecat || []);
+            for (let i = 0; i < allErrors.length; i++) {
+                if (allErrors[i]) $('<div>').text(allErrors[i]).appendTo($errors);
+            }
+
+            let ranked = Subtitle.rankCandidates(state.candidates);
+            let $rows = $('#jav-sub-rows').empty();
+            for (let i = 0; i < ranked.length; i++) {
+                $rows.append(Subtitle.buildRow(state, ranked[i]));
+            }
+
+            let loading = state.pending > 0 && ranked.length === 0;
+            $('#jav-sub-loading').toggle(loading);
+            if (loading) {
+                $('#jav-sub-loading').text(state.sourceStatus.xunlei === 'loading' ? '正在搜索迅雷字幕库…' : '正在搜索字幕猫…');
+            }
+            let empty = ranked.length === 0 && state.pending === 0;
+            $('#jav-sub-empty').toggle(empty).text(empty ? ('未找到可用字幕（已尝试 ' + state.variants.join(' / ') + '）') : '');
+
+            let $best = $('#jav-sub-best');
+            $best.prop('disabled', state.bestBusy || ranked.length === 0);
+            $best.text(state.bestBusy ? '下载中…' : '下载最佳');
+            $('#jav-sub-message').text(state.message || '').toggleClass('is-error', !!state.messageError);
+        }
+
+        static buildRow(state, candidate) {
+            let $row = $('<tr>').attr('data-sub-id', candidate.id);
+            $('<td>').append($('<span class="jav-sub-badge">').text(Subtitle.sourceLabel(candidate.source))).appendTo($row);
+            $('<td class="jav-sub-title-cell">')
+                .append($('<span class="jav-sub-title-text">').attr('title', candidate.title).text(candidate.title))
+                .appendTo($row);
+            $('<td>').text(Subtitle.languageLabel(candidate.language)).appendTo($row);
+            $('<td>').text(String(candidate.format || '').toUpperCase()).appendTo($row);
+            let $button = $('<button type="button" class="jav-sub-btn jav-sub-dl">')
+                .attr('data-sub-action', 'download')
+                .attr('data-sub-id', candidate.id)
+                .text('下载');
+            if (state.downloading[candidate.id]) {
+                $button.prop('disabled', true).text('下载中…');
+            } else if (state.bestBusy) {
+                $button.prop('disabled', true);
+            }
+            $('<td>').append($button).appendTo($row);
+            return $row;
+        }
+
+        static entryHtml(style) {
+            if (style === 'javlib') {
+                return '<div id="jav-sub-entry" class="item"><table><tbody><tr>' +
+                    '<td class="header">字幕下载:</td>' +
+                    '<td><a href="javascript:void(0);" class="jav-sub-trigger">搜索/下载</a></td>' +
+                    '</tr></tbody></table></div>';
+            }
+            if (style === 'javdb') {
+                return '<div id="jav-sub-entry"><a href="javascript:void(0);" class="button is-info is-small jav-sub-trigger">字幕下载</a></div>';
+            }
+            return '<p id="jav-sub-entry"><span class="header">字幕下载:</span> ' +
+                '<a href="javascript:void(0);" class="jav-sub-trigger" style="color: rgb(204, 0, 0);">搜索/下载</a></p>';
+        }
+
+        static mount(avid, options) {
+            if (!Subtitle.enabled()) return false;
+            let code = Subtitle.normalizeAvid(avid);
+            if (!code) return false;
+            if ($('#jav-sub-entry').length) return true;
+            Subtitle.addStyle();
+            let style = options && options.style ? options.style : 'javbus';
+            let anchors = options && options.anchors ? options.anchors : [];
+            let $entry = $(Subtitle.entryHtml(style));
+            $entry.find('.jav-sub-trigger').attr('data-avid', code).on('click', function (e) {
+                e.preventDefault();
+                Subtitle.openPanel($(this).attr('data-avid') || code);
+            });
+            for (let i = 0; i < anchors.length; i++) {
+                let $anchor = $(anchors[i].selector).first();
+                if (!$anchor.length) continue;
+                let position = anchors[i].position || 'after';
+                if (position === 'append') {
+                    $anchor.append($entry);
+                } else if (position === 'prepend') {
+                    $anchor.prepend($entry);
+                } else if (position === 'before') {
+                    $anchor.before($entry);
+                } else {
+                    $anchor.after($entry);
+                }
+                return true;
+            }
+            console.warn('字幕下载入口未找到插入位置：' + code);
+            return false;
+        }
+    }
 
     class Jav {
         /**
@@ -2069,6 +3245,16 @@
                         </div>
                     `);
 
+                    // 字幕下载入口
+                    Subtitle.mount(AVID, {
+                        style: 'javlib',
+                        anchors: [
+                            { selector: '#video_webplayer', position: 'after' },
+                            { selector: '#javweb_jump', position: 'after' },
+                            { selector: '#video_cast', position: 'after' }
+                        ]
+                    });
+
                     $('#watched .smallbutton').html("放弃了");
                     $('#watched .smalldarkbutton.hidden').html("我放弃这片了");
 
@@ -2245,6 +3431,16 @@
                     let $a = $(`<a title="综合 JAV资源站" href="javascript:void(0);" style="color: rgb(204, 0, 0);">JavStore&nbsp;</a>`);
                     $('#linkJump').append(Common.javstoreLinkMousedown($a, AVID));
 
+                    // 字幕下载入口
+                    Subtitle.mount(AVID, {
+                        style: 'javbus',
+                        anchors: [
+                            { selector: '.col-md-3.info', position: 'append' },
+                            { selector: '#video_info', position: 'append' },
+                            { selector: 'p.header', position: 'after' }
+                        ]
+                    });
+
                     // 修改javbus磁链列表头，增加两列
                     $('#magnet-table tbody tr').append('<td style="text-align:center;white-space:nowrap">操作</td><td style="text-align:center;white-space:nowrap">离线下载</td>');
                     // 先执行一次，针对已经提前加载出磁链列表结果时有效
@@ -2309,11 +3505,26 @@
                 $('div.col-md-7.col-md-offset-1.col-xs-12').before($('div.col-xs-12.col-md-12')[0].parentElement);
 
                 let meta = $('small')[0];
-                let arr = meta.textContent.split(" ");
-                let javID = arr[0];
+                let javID = '';
+                if (meta) {
+                    let arr = meta.textContent.split(" ");
+                    javID = arr[0];
+                }
+
+                // 字幕下载入口
+                if (javID) {
+                    Subtitle.mount(javID, {
+                        style: 'jav321',
+                        anchors: [
+                            { selector: '.col-md-3', position: 'append' },
+                            { selector: 'small', position: 'after' },
+                            { selector: '.panel.panel-info', position: 'before' }
+                        ]
+                    });
+                }
 
                 //查找115是否有此番号
-                Common.search115Data(javID, (BOOLEAN_TYPE, playUrl, pc) => {
+                if (javID) Common.search115Data(javID, (BOOLEAN_TYPE, playUrl, pc) => {
                     if (BOOLEAN_TYPE) {
                         let $imgObj = $('div.col-xs-12.col-md-12 img.img-responsive');
                         $imgObj.after(`
@@ -2456,13 +3667,16 @@
 
 
                     if ($("div.video-detail")) {
-                        var AVID = $("a.button.is-white.copy-to-clipboard")[0].dataset.clipboardText;
-                        Common.addBrowseJavidCache(AVID);
+                        var AVID = '';
+                        if ($("a.button.is-white.copy-to-clipboard").length) {
+                            AVID = $("a.button.is-white.copy-to-clipboard")[0].dataset.clipboardText;
+                        }
+                        if (AVID) Common.addBrowseJavidCache(AVID);
                         //去除广告
                         $("div.top-meta").remove();
-                
+
                         //查找115是否有此番号
-                        Common.search115Data(AVID, (BOOLEAN_TYPE, playUrl, pc) => {
+                        if (AVID) Common.search115Data(AVID, (BOOLEAN_TYPE, playUrl, pc) => {
                             if (BOOLEAN_TYPE) {
                             let $imgObj = $("img.video-cover");
                             $("div.column.column-video-cover a").before($imgObj);
@@ -2489,6 +3703,17 @@
                                 thirdparty.nong.magnet_table.handle_event,
                                 false
                             );
+                        }
+
+                        // 字幕下载入口
+                        if (AVID) {
+                            Subtitle.mount(AVID, {
+                                style: 'javdb',
+                                anchors: [
+                                    { selector: 'div.video-detail h2.title', position: 'after' },
+                                    { selector: 'div.video-detail', position: 'prepend' }
+                                ]
+                            });
                         }
                     }
                     
@@ -2550,7 +3775,20 @@
                     <a href="https://supjav.com/zh/?s=${$('.boxoleft .box_left_news.news_2n').attr("avid")}" target="_blank" style="color: rgb(204, 0, 0);" title="此站需解封">supjav&nbsp;&nbsp;</a>
                 `);
 
-                Common.addBrowseJavidCache($('.name').text().match(/[a-z|A-Z|0-9| _-]+/)[0].trim());
+                let javStoreCode = (
+                    $('.boxoleft .box_left_news.news_2n').attr('avid') ||
+                    (($('.name').text().match(/[A-Za-z0-9][A-Za-z0-9 _-]*/) || [''])[0] || '')
+                ).trim();
+                if (javStoreCode) {
+                    Common.addBrowseJavidCache(javStoreCode);
+                    Subtitle.mount(javStoreCode, {
+                        style: 'javstore',
+                        anchors: [
+                            { selector: '.boxoleft .box_left_news.news_2n', position: 'append' },
+                            { selector: '.onlinePlayLink', position: 'after' }
+                        ]
+                    });
+                }
             }
         }
 
